@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/fs-guard", "crates/fs-messages-core"]
+
+[workspace.package]
+version = "0.0.1"
+authors = ["FreeSynergy <support@freesynergy.net>"]
+repository = "https://github.com/FreeSynergy-Net/fs-module-guard"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.89"
+
+# Dependencies optimised in debug builds: the invitation-flood test (1000 rooms against a mock server)
+# runs in about 0.5 s in release and ran past its 16 s limit unoptimised.
+[profile.dev.package."*"]
+opt-level = 2
