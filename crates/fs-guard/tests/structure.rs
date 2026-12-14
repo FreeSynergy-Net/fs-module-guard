@@ -18,7 +18,7 @@ fn check(dir: &Path, target: &Path, code: &str) -> Output {
     std::fs::create_dir_all(&src).unwrap();
     std::fs::write(src.join("lib.rs"), code).unwrap();
     Command::new(env!("CARGO"))
-        .args(["check", "-j", "4", "--offline"])
+        .args(["check", "-j", "4"])
         .current_dir(dir)
         .env("CARGO_TARGET_DIR", target)
         .output()
