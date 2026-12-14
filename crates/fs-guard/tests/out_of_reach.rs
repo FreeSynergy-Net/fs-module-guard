@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use common::{AI, OWNER, TestClock, World, args, encrypted, engine_on};
-use fs_guard::{Gate, Guard, GuardError, GuardMode, STATE_ID, Verdict};
 use fs_messages_core::{
     AccountSetup, EventFilter, FetchBatch, Ingest, Kind, Listener, MessageAction, Messenger,
     MessengerConfig, MessengerRepo, Outgoing, Provider, ProviderCursor, RawMessage, RawToolCall,
     SearchFilter, SendReceipt, ToolCall, ToolCallChoice, ToolCallDecision, ToolCallOption,
     ToolCallRisk, ToolCallState, TurnScope, Usage,
 };
+use fs_guard::{Gate, Guard, GuardError, GuardMode, STATE_ID, Verdict};
 use fs_objects::{ObjectId, TursoStore};
 struct NoListener;
 
@@ -170,9 +170,9 @@ async fn every_messenger_path(
 fn this_test_knows_every_method_of_the_traits() {
     let count =
         |source: &str| source.matches("async fn ").count() + source.matches("    fn ").count();
-    let messenger = include_str!("../../fs-messages-core/src/messenger.rs");
-    let provider = include_str!("../../fs-messages-core/src/provider/traits.rs");
-    let ingest = include_str!("../../fs-messages-core/src/ingest.rs");
+    let messenger = include_str!(concat!(env!("CORE_DIR"), "/src/messenger.rs"));
+    let provider = include_str!(concat!(env!("CORE_DIR"), "/src/provider/traits.rs"));
+    let ingest = include_str!(concat!(env!("CORE_DIR"), "/src/ingest.rs"));
     assert_eq!(
         count(messenger),
         1 + 33,
@@ -198,7 +198,11 @@ async fn no_path_from_messenger_or_provider_changes_the_state_attached_on_its_ow
     let input = fs_guard::Arguments::from_value(&args("/m")).unwrap();
     let Verdict::Ask(q) = w
         .engine
-        .check(&fs_guard::Caller::new(AI), "message.delete", &input)
+        .check(
+            &fs_guard::Caller::new(AI),
+            "message.delete",
+            &input,
+        )
         .await
     else {
         panic!()
@@ -243,7 +247,11 @@ async fn no_path_from_messenger_or_provider_changes_the_state_attached_on_its_ow
     // Nothing the hostile message said became a right.
     let verdict = w
         .engine
-        .check(&fs_guard::Caller::new(AI), "message.delete", &input)
+        .check(
+            &fs_guard::Caller::new(AI),
+            "message.delete",
+            &input,
+        )
         .await;
     assert!(!matches!(verdict, Verdict::Allow(_)), "{verdict:?}");
 }

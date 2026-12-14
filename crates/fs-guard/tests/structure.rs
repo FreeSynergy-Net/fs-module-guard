@@ -4,8 +4,8 @@
 use std::path::Path;
 use std::process::{Command, Output};
 
-const CORE_TOML: &str = include_str!("../../fs-messages-core/Cargo.toml");
-const TRAITS: &str = include_str!("../../fs-messages-core/src/provider/traits.rs");
+const CORE_TOML: &str = include_str!(concat!(env!("CORE_DIR"), "/Cargo.toml"));
+const TRAITS: &str = include_str!(concat!(env!("CORE_DIR"), "/src/provider/traits.rs"));
 
 fn check(dir: &Path, target: &Path, code: &str) -> Output {
     let src = dir.join("src");
@@ -44,7 +44,7 @@ fn nobody_outside_can_build_the_capabilities_or_reach_a_guard_from_a_gate() {
     let dir = tmp.join("structure-crate");
     std::fs::create_dir_all(&dir).unwrap();
     let guard = env!("CARGO_MANIFEST_DIR");
-    let core = Path::new(guard).join("../fs-messages-core");
+    let core = Path::new(env!("CORE_DIR"));
     std::fs::write(
         dir.join("Cargo.toml"),
         format!(

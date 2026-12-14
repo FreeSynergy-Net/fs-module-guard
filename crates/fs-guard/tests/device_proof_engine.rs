@@ -38,7 +38,10 @@ async fn a_proof_for_another_engine_or_method_or_context_does_not_hold() {
         w.engine.stop(&proof).await,
         Err(GuardError::Refused(Refusal::BadProof))
     ));
-    assert_eq!(w.engine.state().await.mode, fs_guard::GuardMode::Open);
+    assert_eq!(
+        w.engine.state().await.mode,
+        fs_guard::GuardMode::Open
+    );
 }
 
 #[tokio::test]
@@ -49,7 +52,10 @@ async fn a_nonce_works_once_also_after_a_restart_and_a_forged_proof_does_not_bur
     let mut forged = stop.clone();
     forged.proof[1] ^= 1;
     assert!(w.engine.stop(&forged).await.is_err());
-    assert_eq!(w.engine.state().await.mode, fs_guard::GuardMode::Open);
+    assert_eq!(
+        w.engine.state().await.mode,
+        fs_guard::GuardMode::Open
+    );
     w.engine.stop(&stop).await.unwrap();
 
     // The real threat: an old "reopen" after a new stop.
@@ -63,7 +69,10 @@ async fn a_nonce_works_once_also_after_a_restart_and_a_forged_proof_does_not_bur
         matches!(again, Err(GuardError::Refused(Refusal::Replayed))),
         "{again:?}"
     );
-    assert_eq!(w.engine.state().await.mode, fs_guard::GuardMode::Stopped);
+    assert_eq!(
+        w.engine.state().await.mode,
+        fs_guard::GuardMode::Stopped
+    );
 }
 
 #[tokio::test]
@@ -104,7 +113,10 @@ async fn a_short_or_empty_nonce_is_refused() {
         };
         assert!(w.engine.stop(&proof).await.is_err());
     }
-    assert_eq!(w.engine.state().await.mode, fs_guard::GuardMode::Open);
+    assert_eq!(
+        w.engine.state().await.mode,
+        fs_guard::GuardMode::Open
+    );
 }
 
 #[tokio::test]

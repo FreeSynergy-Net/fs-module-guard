@@ -8,7 +8,9 @@ use std::sync::atomic::Ordering;
 
 use common::rigs::{Faulty, Rig, config_in, engine_over, eventually};
 use common::{AI, World};
-use fs_guard::{Gate, Guard, GuardError, GuardMode, GuardRepository, Method, Refusal, Verdict};
+use fs_guard::{
+    Gate, Guard, GuardError, GuardMode, GuardRepository, Method, Refusal, Verdict,
+};
 use fs_objects::TursoStore;
 
 /// As after a restart: only the store's files and the marker stay.

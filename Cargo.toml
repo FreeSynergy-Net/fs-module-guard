@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/fs-guard", "crates/fs-messages-core"]
+members = ["crates/fs-guard"]
 
 [workspace.package]
 version = "0.0.1"
@@ -14,3 +14,11 @@ rust-version = "1.89"
 # runs in about 0.5 s in release and ran past its 16 s limit unoptimised.
 [profile.dev.package."*"]
 opt-level = 2
+
+# INTERIM: the legacy fs-messages-core names the old orgs FreeSynergy/fs-objects and FreeSynergy/fs-interfaces.
+# The repos were renamed into FreeSynergy-Net (fs-kernel-objects, fs-kernel-interfaces); the same tags are
+# patched in so ONE copy of each crate is built (no duplicate types).
+[patch."https://github.com/FreeSynergy/fs-objects"]
+fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-kernel-objects.git", tag = "v0.0.6" }
+[patch."https://github.com/FreeSynergy/fs-interfaces"]
+fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces.git", tag = "v0.0.27" }

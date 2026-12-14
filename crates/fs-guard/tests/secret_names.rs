@@ -5,10 +5,10 @@
 mod common;
 
 use common::{AI, World, args};
+use fs_messages_core::ToolCallRisk as R;
 use fs_guard::{
     CapabilityRule, Refusal, Verdict, capability_rule, is_secret_name, provisional_table,
 };
-use fs_messages_core::ToolCallRisk as R;
 
 const SECRET: &[&str] = &[
     "account.secret",
@@ -89,6 +89,7 @@ async fn a_secret_name_is_refused_with_everything_released_and_before_the_invita
     }
     let stranger = fs_guard::Caller::new("https://local.invalid/ai/stranger");
     let arguments = fs_guard::Arguments::from_value(&args("/")).unwrap();
-    let verdict = fs_guard::Gate::check(&*w.engine, &stranger, "account.token", &arguments).await;
+    let verdict =
+        fs_guard::Gate::check(&*w.engine, &stranger, "account.token", &arguments).await;
     assert_eq!(verdict, Verdict::Refuse(Refusal::NeverForAi));
 }

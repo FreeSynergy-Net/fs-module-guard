@@ -4,8 +4,8 @@
 mod common;
 
 use common::{AI, World};
-use fs_guard::{Guard, GuardError, Method, ObjectRef, Refusal};
 use fs_messages_core::ToolCallRisk as R;
+use fs_guard::{Guard, GuardError, Method, ObjectRef, Refusal};
 
 async fn two_releases() -> World {
     let w = World::with_ai().await;

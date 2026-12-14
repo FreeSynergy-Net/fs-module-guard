@@ -610,16 +610,15 @@ dependencies = [
 
 [[package]]
 name = "fs-messages-core"
-version = "0.0.1"
+version = "0.0.3"
+source = "git+https://github.com/FreeSynergy-Net/fs-messages?rev=fed08d49bfc3ac82437d47854d282c55443cf4f9#fed08d49bfc3ac82437d47854d282c55443cf4f9"
 dependencies = [
  "async-trait",
  "chrono",
  "fs-interfaces",
- "fs-messages-core",
  "fs-objects",
  "serde",
  "serde_json",
- "tempfile",
  "thiserror",
  "tokio",
 ]

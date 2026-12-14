@@ -8,12 +8,12 @@ use std::sync::atomic::Ordering;
 use async_trait::async_trait;
 use common::rigs::Rig;
 use common::{AI, World, args};
-use fs_guard::{
-    Allowance, Arguments, Caller, CapabilityRule, Gate, Guard, Verdict, capability_rule,
-};
 use fs_messages_core::{
     AccountSetup, Encryption, ExternalId, FetchBatch, Ingest, Kind, MessageAction, Messenger,
     Provider, ProviderCursor, RawMessage, SenderKind, ToolCallOutcome, ToolCallRisk,
+};
+use fs_guard::{
+    Allowance, Arguments, Caller, CapabilityRule, Gate, Guard, Verdict, capability_rule,
 };
 fn from_ai(id: &str) -> RawMessage {
     let mut raw = RawMessage::new(
@@ -121,9 +121,11 @@ async fn revoke_cancels_what_is_open_also_an_approval() {
         .act(q.conversation, q.message, MessageAction::Decide(d))
         .await
         .unwrap();
-    let proof = w
-        .owner
-        .proof(&w.identity, fs_guard::Method::Revoke, &[AI.as_bytes(), b""]);
+    let proof = w.owner.proof(
+        &w.identity,
+        fs_guard::Method::Revoke,
+        &[AI.as_bytes(), b""],
+    );
     w.engine.revoke(AI, &proof).await.unwrap();
     assert_eq!(w.shown(&q).await.outcome, ToolCallOutcome::Cancelled);
     assert!(!matches!(

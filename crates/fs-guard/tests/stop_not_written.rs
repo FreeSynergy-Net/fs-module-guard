@@ -7,10 +7,10 @@ use std::sync::atomic::Ordering;
 
 use common::rigs::{Rig, eventually};
 use common::{World, args};
+use fs_messages_core::{MessageAction, Messenger};
 use fs_guard::{
     Guard, GuardEngine, GuardError, GuardMode, GuardRepository, Method, Refusal, STATE_ID, Verdict,
 };
-use fs_messages_core::{MessageAction, Messenger};
 use fs_objects::ObjectId;
 use fs_objects::traits::UnloggedObjects;
 use serde_json::json;

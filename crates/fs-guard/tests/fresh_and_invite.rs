@@ -3,8 +3,8 @@
 mod common;
 
 use common::{AI, FRIEND, OTHER_AI, OWNER, World, args};
-use fs_guard::{AiGrant, Gate, Guard, GuardError, GuardMode, Method, Refusal, Verdict};
 use fs_messages_core::{Ingested, Messenger, SenderKind, ToolCallRisk};
+use fs_guard::{AiGrant, Gate, Guard, GuardError, GuardMode, Method, Refusal, Verdict};
 
 #[tokio::test]
 async fn a_fresh_program_is_stopped_and_stays_so_after_the_first_key() {

@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use common::rigs::{Rig, eventually};
-use fs_guard::{Guard, GuardMode, Method, Refusal, Verdict};
 use fs_messages_core::{Provider, TurnScope, TurnStopOutcome};
+use fs_guard::{Guard, GuardMode, Method, Refusal, Verdict};
 use tokio::sync::Notify;
 struct Counts(Arc<Notify>);
 

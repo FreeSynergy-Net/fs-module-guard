@@ -3,8 +3,8 @@
 mod common;
 
 use common::World;
-use fs_guard::{CapabilityRule, action_capability, capability_rule, provisional_table};
 use fs_messages_core::{MessageAction, Messenger, ToolCallDecision, ToolCallRisk as R};
+use fs_guard::{CapabilityRule, action_capability, capability_rule, provisional_table};
 
 #[test]
 fn what_is_not_in_the_table_is_unknown() {

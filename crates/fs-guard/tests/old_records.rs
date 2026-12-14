@@ -5,8 +5,8 @@
 mod common;
 
 use common::{World, args};
-use fs_guard::{Allowance, Refusal, Verdict};
 use fs_messages_core::{Error, MessageAction, Messenger as _};
+use fs_guard::{Allowance, Refusal, Verdict};
 use serde_json::json;
 
 /// What v0.2.0 left: the call, and no grant that names the program.

@@ -3,8 +3,8 @@
 mod common;
 
 use common::{AI, OWNER, World, args};
-use fs_guard::{AiGrant, Guard, GuardMode, Method, Refusal, Verdict};
 use fs_messages_core::{MessageAction, Messenger, ToolCallOutcome, ToolCallRisk, ToolCallState};
+use fs_guard::{AiGrant, Guard, GuardMode, Method, Refusal, Verdict};
 use fs_objects::{ActivityFilter, ActivityKind, Store};
 use std::fmt::Write as _;
 

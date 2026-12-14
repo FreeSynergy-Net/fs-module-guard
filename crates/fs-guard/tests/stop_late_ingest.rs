@@ -10,11 +10,11 @@ use std::time::Duration;
 
 use common::rigs::Rig;
 use common::{AI, OTHER_AI, World};
-use fs_guard::{Guard, Method, Verdict};
 use fs_messages_core::{
     Encryption, ExternalId, Ingest, Ingested, Kind, Messenger, MessengerRepo, RawMessage,
     RawToolCall, ToolCall, ToolCallKind, ToolCallOutcome, ToolCallState,
 };
+use fs_guard::{Guard, Method, Verdict};
 use fs_objects::ObjectId;
 
 fn working() -> ToolCall {
