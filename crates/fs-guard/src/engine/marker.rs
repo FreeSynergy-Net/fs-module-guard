@@ -40,6 +40,9 @@ fn write_now(path: &Path, mark: &StopMark) -> std::io::Result<()> {
     file.write_all(&bytes)?;
     file.sync_all()?;
     fs::rename(&temp, path)?;
+    // Unix: the rename itself must reach the disk. Windows cannot open a folder as a file (`Access is denied`,
+    // os error 5), so there the marker was already written and renamed and the folder step is left out.
+    #[cfg(unix)]
     if let Some(folder) = path.parent() {
         fs::File::open(folder)?.sync_all()?;
     }
