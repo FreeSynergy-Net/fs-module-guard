@@ -4,11 +4,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
-use fs_messages_core::ToolCallRisk;
 use fs_guard::{
     AiGrant, Arguments, Caller, Gate, GuardError, Method, ObjectRef, Sensitivity,
     SensitivityLookup, Verdict, program_of,
 };
+use fs_messages_core::ToolCallRisk;
 
 use super::{AI, PROGRAM, World};
 

@@ -3,10 +3,10 @@
 mod common;
 
 use common::{Device, FRIEND, OWNER, World, args};
+use fs_guard::{Allowance, Guard, Method, Question, Verdict};
 use fs_messages_core::{
     Error, MessageAction, Messenger, ToolCallDecision, ToolCallOutcome, ToolCallRisk, ToolCallState,
 };
-use fs_guard::{Allowance, Guard, Method, Question, Verdict};
 use serde_json::json;
 use std::fmt::Write as _;
 async fn send(w: &World, q: &Question, d: ToolCallDecision) -> fs_messages_core::Result<()> {

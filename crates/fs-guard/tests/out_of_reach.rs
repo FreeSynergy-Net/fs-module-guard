@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use common::{AI, OWNER, TestClock, World, args, encrypted, engine_on};
+use fs_guard::{Gate, Guard, GuardError, GuardMode, STATE_ID, Verdict};
 use fs_messages_core::{
     AccountSetup, EventFilter, FetchBatch, Ingest, Kind, Listener, MessageAction, Messenger,
     MessengerConfig, MessengerRepo, Outgoing, Provider, ProviderCursor, RawMessage, RawToolCall,
     SearchFilter, SendReceipt, ToolCall, ToolCallChoice, ToolCallDecision, ToolCallOption,
     ToolCallRisk, ToolCallState, TurnScope, Usage,
 };
-use fs_guard::{Gate, Guard, GuardError, GuardMode, STATE_ID, Verdict};
 use fs_objects::{ObjectId, TursoStore};
 struct NoListener;
 
@@ -198,11 +198,7 @@ async fn no_path_from_messenger_or_provider_changes_the_state_attached_on_its_ow
     let input = fs_guard::Arguments::from_value(&args("/m")).unwrap();
     let Verdict::Ask(q) = w
         .engine
-        .check(
-            &fs_guard::Caller::new(AI),
-            "message.delete",
-            &input,
-        )
+        .check(&fs_guard::Caller::new(AI), "message.delete", &input)
         .await
     else {
         panic!()
@@ -247,11 +243,7 @@ async fn no_path_from_messenger_or_provider_changes_the_state_attached_on_its_ow
     // Nothing the hostile message said became a right.
     let verdict = w
         .engine
-        .check(
-            &fs_guard::Caller::new(AI),
-            "message.delete",
-            &input,
-        )
+        .check(&fs_guard::Caller::new(AI), "message.delete", &input)
         .await;
     assert!(!matches!(verdict, Verdict::Allow(_)), "{verdict:?}");
 }

@@ -5,12 +5,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use fs_messages_core::{MessengerConfig, MessengerRepo, ToolCallRisk};
 use fs_guard::{
     AiGrant, Arguments, Caller, Ed25519Verifier, Gate, Guard, GuardConfig, GuardEngine,
     GuardLogEntry, GuardRepository, LocalEnrolment, Method, OwnerOnly, TursoGuardRepository,
     Verdict,
 };
+use fs_messages_core::{MessengerConfig, MessengerRepo, ToolCallRisk};
 use fs_objects::TursoStore;
 use serde_json::Value;
 use tempfile::TempDir;

@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use common::{AI, World, args};
+use fs_guard::{Gate, Guard, GuardMode, Refusal, Verdict};
 use fs_messages_core::{
     Error, Ingest, MessageAction, Messenger, Provider, ToolCall, ToolCallKind, ToolCallOutcome,
     ToolCallState, TurnScope, TurnStopOutcome,
 };
-use fs_guard::{Gate, Guard, GuardMode, Refusal, Verdict};
 use tokio::sync::Notify;
 struct CanStop(Arc<Notify>);
 

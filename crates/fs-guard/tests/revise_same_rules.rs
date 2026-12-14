@@ -6,10 +6,10 @@ mod common;
 
 use common::program::{Fixed, object};
 use common::{AI, World, args};
-use fs_messages_core::{Error, MessageAction, Messenger, ToolCallChoice, ToolCallRisk as R};
 use fs_guard::{
     Allowance, Arguments, Caller, Gate, Guard, Method, Question, Refusal, Sensitivity, Verdict,
 };
+use fs_messages_core::{Error, MessageAction, Messenger, ToolCallChoice, ToolCallRisk as R};
 
 fn input(path: &str) -> Arguments {
     Arguments::from_value(&args(path)).unwrap()

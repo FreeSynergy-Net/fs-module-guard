@@ -10,13 +10,11 @@ use std::time::{Duration as Wait, Instant};
 use chrono::Duration;
 use common::destination::Switch;
 use common::{World, args};
-use fs_messages_core::{MessageAction, Messenger as _};
 use fs_guard::Verdict;
+use fs_messages_core::{MessageAction, Messenger as _};
 
 /// Six questions that have expired, one that has not, and the source answering for now.
-async fn six_expired_and_one_live(
-    sw: &std::sync::Arc<Switch>,
-) -> (World, fs_guard::Question) {
+async fn six_expired_and_one_live(sw: &std::sync::Arc<Switch>) -> (World, fs_guard::Question) {
     let w = World::working().await;
     assert!(w.engine.set_destinations(sw.clone()));
     for i in 0..6 {

@@ -4,11 +4,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use fs_guard::Question;
 use fs_messages_core::{
     DecisionProblem as P, Error, Event, EventFilter, Listener, MessageAction, Messenger,
     Subscription, ToolCall, ToolCallDecision,
 };
-use fs_guard::Question;
 use fs_objects::{ActivityFilter, Store};
 use tokio::sync::mpsc;
 

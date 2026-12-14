@@ -3,10 +3,10 @@
 mod common;
 
 use common::{OWNER, World, args};
+use fs_guard::{Allowance, Method, Question, Verdict};
 use fs_messages_core::{
     Error, MessageAction, Messenger, ToolCallChoice, ToolCallDecision, ToolCallOutcome,
 };
-use fs_guard::{Allowance, Method, Question, Verdict};
 use serde_json::json;
 async fn send(w: &World, q: &Question, d: ToolCallDecision) -> fs_messages_core::Result<()> {
     w.repo
@@ -111,8 +111,7 @@ async fn another_signature_for_the_same_bytes_is_the_same_proof() {
         &revision,
     );
     let bytes =
-        fs_guard::signed_bytes(&w.identity, Method::Decide, OWNER, &arguments, &[])
-            .unwrap();
+        fs_guard::signed_bytes(&w.identity, Method::Decide, OWNER, &arguments, &[]).unwrap();
     let other = w
         .owner
         .pair

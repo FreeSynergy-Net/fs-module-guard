@@ -6,11 +6,11 @@ use common::events::{drain, listen, next_call, refused_as, silence};
 use std::fmt::Write as _;
 
 use common::{AI, Device, FRIEND, World, args};
+use fs_guard::{Guard, Method};
 use fs_messages_core::{
     DecisionProblem as P, Error, EventFilter, MessageAction, Messenger, ToolCallOutcome,
     ToolCallState,
 };
-use fs_guard::{Guard, Method};
 use fs_objects::Store;
 #[test]
 fn the_uris_are_the_contracts() {

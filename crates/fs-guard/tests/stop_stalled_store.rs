@@ -8,8 +8,8 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use common::rigs::Rig;
-use fs_messages_core::{Ingest, SenderKind};
 use fs_guard::{Guard, Method, Refusal, Verdict};
+use fs_messages_core::{Ingest, SenderKind};
 #[tokio::test]
 async fn a_stalled_guard_store_does_not_stall_messenger_writes() {
     let r = Rig::open().await;
@@ -116,8 +116,8 @@ async fn the_last_look_before_a_class_allow() {
 
 #[tokio::test]
 async fn the_last_look_before_an_approval_is_used() {
-    use fs_messages_core::MessageAction;
     use fs_guard::{Arguments, Caller, Gate};
+    use fs_messages_core::MessageAction;
     let r = Rig::open().await;
     let input = Arguments::from_text(r#"{"path":"/m"}"#).unwrap();
     let caller = Caller::new(common::AI);

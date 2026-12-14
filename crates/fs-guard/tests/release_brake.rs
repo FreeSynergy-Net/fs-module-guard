@@ -3,11 +3,11 @@
 mod common;
 
 use common::{AI, OTHER_AI, World, args};
-use fs_messages_core::{ToolCallChoice, ToolCallRisk as R};
 use fs_guard::{
     AiGrant, Allowance, Arguments, Caller, Gate, Guard, GuardError, Refusal, Verdict,
     can_be_released,
 };
+use fs_messages_core::{ToolCallChoice, ToolCallRisk as R};
 use serde_json::json;
 
 #[tokio::test]
@@ -87,11 +87,9 @@ async fn revoke_takes_the_releases_of_this_participant_only() {
     w.invite(OTHER_AI).await;
     w.release(AI, R::ReadsOnly, "readsOnly").await;
     w.release(OTHER_AI, R::ReadsOnly, "readsOnly").await;
-    let proof = w.owner.proof(
-        &w.identity,
-        fs_guard::Method::Revoke,
-        &[AI.as_bytes(), b""],
-    );
+    let proof = w
+        .owner
+        .proof(&w.identity, fs_guard::Method::Revoke, &[AI.as_bytes(), b""]);
     w.engine.revoke(AI, &proof).await.unwrap();
     let state = w.engine.state().await;
     assert_eq!(

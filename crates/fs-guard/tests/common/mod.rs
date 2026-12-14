@@ -16,14 +16,14 @@ use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Duration, Utc};
 use ed25519_compact::{KeyPair, Seed};
-use fs_messages_core::{
-    Account, AccountSetup, Ingest, Ingested, Kind, Messenger, MessengerConfig, MessengerRepo,
-    RawMessage, ToolCall, ToolCallDecision, ToolCallRisk,
-};
 use fs_guard::{
     AiGrant, Arguments, Caller, Clock, DeviceVerifier, Ed25519Verifier, Gate, Guard, GuardConfig,
     GuardEngine, GuardProof, LocalEnrolment, Method, OwnerOnly, Question, STATE_ID,
     TursoGuardRepository, Verdict, decide_arguments, signed_bytes,
+};
+use fs_messages_core::{
+    Account, AccountSetup, Ingest, Ingested, Kind, Messenger, MessengerConfig, MessengerRepo,
+    RawMessage, ToolCall, ToolCallDecision, ToolCallRisk,
 };
 use fs_objects::traits::UnloggedObjects;
 use fs_objects::{Cipher, EncryptionKey, ObjectId, OpenOptions, StaticKeyProvider, TursoStore};

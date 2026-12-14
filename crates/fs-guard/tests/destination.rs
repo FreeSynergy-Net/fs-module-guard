@@ -9,10 +9,10 @@ use std::time::Instant;
 
 use common::destination::{Hangs, Panics, Says, known};
 use common::{AI, World, args};
-use fs_messages_core::ToolCallRisk as R;
 use fs_guard::{
     Arguments, Caller, Destination, DestinationLookup, Gate, NoDestinations, Question, Verdict,
 };
+use fs_messages_core::ToolCallRisk as R;
 
 const UNKNOWN: &str = "unbekannt";
 
@@ -149,9 +149,10 @@ async fn an_open_question_shows_the_destination_of_now() {
 async fn the_question_of_a_marked_read_names_where_the_text_goes() {
     let w = World::with_ai().await;
     w.release_in(AI, R::ReadsOnly, "message").await.unwrap();
-    assert!(w.engine.set_sensitivity(common::program::Fixed::new(
-        fs_guard::Sensitivity::Marked
-    )));
+    assert!(
+        w.engine
+            .set_sensitivity(common::program::Fixed::new(fs_guard::Sensitivity::Marked))
+    );
     assert!(w.engine.set_destinations(Says::new(known("to Anthropic"))));
     w.clock.advance(chrono::Duration::seconds(3));
     let arguments = Arguments::from_value(&serde_json::json!({"id": "1"})).unwrap();
@@ -181,11 +182,9 @@ async fn calls_shown_together_ask_the_source_once() {
         asked(&w, args(path)).await;
     }
     says.asked.lock().unwrap().clear();
-    let proof = w.owner.proof(
-        &w.identity,
-        fs_guard::Method::Revoke,
-        &[AI.as_bytes(), b""],
-    );
+    let proof = w
+        .owner
+        .proof(&w.identity, fs_guard::Method::Revoke, &[AI.as_bytes(), b""]);
     fs_guard::Guard::revoke(&*w.engine, AI, &proof)
         .await
         .unwrap();
