@@ -16,6 +16,11 @@ fn main() {
         .and_then(|p| p.iter().find(|p| p["name"] == "fs-messages-core"))
         .and_then(|p| p["manifest_path"].as_str())
         .expect("fs-messages-core in metadata");
-    let dir = manifest.trim_end_matches("/Cargo.toml");
+    // Windows: backslashes, and they would be escapes in the TOML the structure test writes; use slashes.
+    let dir = std::path::Path::new(manifest)
+        .parent()
+        .expect("manifest dir")
+        .to_string_lossy()
+        .replace('\\', "/");
     println!("cargo:rustc-env=CORE_DIR={dir}");
 }

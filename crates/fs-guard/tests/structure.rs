@@ -49,7 +49,8 @@ fn nobody_outside_can_build_the_capabilities_or_reach_a_guard_from_a_gate() {
     let tmp = Path::new(env!("CARGO_TARGET_TMPDIR"));
     let dir = tmp.join("structure-crate");
     std::fs::create_dir_all(&dir).unwrap();
-    let guard = env!("CARGO_MANIFEST_DIR");
+    let guard_dir = env!("CARGO_MANIFEST_DIR").replace('\\', "/");
+    let guard = guard_dir.as_str();
     let core = Path::new(env!("CORE_DIR"));
     std::fs::write(
         dir.join("Cargo.toml"),
