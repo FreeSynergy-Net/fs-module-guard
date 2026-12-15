@@ -8,7 +8,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use common::{AI, World, args};
 use fs_guard::{Gate, Guard, GuardMode, Refusal, Verdict};
-use fs_messages_core::{
+use fs_message::{
     Error, Ingest, MessageAction, Messenger, Provider, ToolCall, ToolCallKind, ToolCallOutcome,
     ToolCallState, TurnScope, TurnStopOutcome,
 };
@@ -17,7 +17,7 @@ struct CanStop(Arc<Notify>);
 
 #[async_trait]
 impl Provider for CanStop {
-    async fn stop_turns(&self, _scope: &TurnScope) -> fs_messages_core::Result<()> {
+    async fn stop_turns(&self, _scope: &TurnScope) -> fs_message::Result<()> {
         self.0.notify_one();
         Ok(())
     }
@@ -27,7 +27,7 @@ struct Hangs;
 
 #[async_trait]
 impl Provider for Hangs {
-    async fn stop_turns(&self, _scope: &TurnScope) -> fs_messages_core::Result<()> {
+    async fn stop_turns(&self, _scope: &TurnScope) -> fs_message::Result<()> {
         std::future::pending().await
     }
 }
@@ -36,7 +36,7 @@ struct Panics;
 
 #[async_trait]
 impl Provider for Panics {
-    async fn stop_turns(&self, _scope: &TurnScope) -> fs_messages_core::Result<()> {
+    async fn stop_turns(&self, _scope: &TurnScope) -> fs_message::Result<()> {
         panic!("a provider falls over");
     }
 }
@@ -118,8 +118,7 @@ async fn conversation_stop_settles_the_calls_there_and_only_there() {
     let notified = Arc::new(Notify::new());
     w.repo
         .register_provider(mail.id, Arc::new(CanStop(notified.clone())));
-    let fs_messages_core::Ingested::Stored(note) = w.deliver(mail.id, "m1", "x@y").await.unwrap()
-    else {
+    let fs_message::Ingested::Stored(note) = w.deliver(mail.id, "m1", "x@y").await.unwrap() else {
         panic!()
     };
     let here = w.repo.conversations(None, false, None).await.unwrap().items[0].id;

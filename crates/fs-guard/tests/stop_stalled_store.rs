@@ -2,20 +2,20 @@
 
 mod common;
 
-use fs_messages_core::Messenger as _;
+use fs_message::Messenger as _;
 
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use common::rigs::Rig;
 use fs_guard::{Guard, Method, Refusal, Verdict};
-use fs_messages_core::{Ingest, SenderKind};
+use fs_message::{Ingest, SenderKind};
 #[tokio::test]
 async fn a_stalled_guard_store_does_not_stall_messenger_writes() {
     let r = Rig::open().await;
     let mail = r
         .repo
-        .add_account(fs_messages_core::AccountSetup {
+        .add_account(fs_message::AccountSetup {
             address: "me@x".into(),
             kind: "mail".into(),
             secret: String::new(),
@@ -23,14 +23,14 @@ async fn a_stalled_guard_store_does_not_stall_messenger_writes() {
         .await
         .unwrap();
     r.faulty.hang_loads.store(true, Ordering::SeqCst);
-    let mut raw = fs_messages_core::RawMessage::new(
-        fs_messages_core::ExternalId::new("uid", "1"),
-        fs_messages_core::ExternalId::new("thread", "1"),
-        fs_messages_core::Kind::Chat,
+    let mut raw = fs_message::RawMessage::new(
+        fs_message::ExternalId::new("uid", "1"),
+        fs_message::ExternalId::new("thread", "1"),
+        fs_message::Kind::Chat,
         common::AI,
         "hello",
     );
-    raw.encryption = fs_messages_core::Encryption::Mls;
+    raw.encryption = fs_message::Encryption::Mls;
     let started = Instant::now();
     let stored = r.repo.ingest(mail.id, raw).await.unwrap();
     assert!(
@@ -38,7 +38,7 @@ async fn a_stalled_guard_store_does_not_stall_messenger_writes() {
         "{:?}",
         started.elapsed()
     );
-    let fs_messages_core::Ingested::Stored(id) = stored else {
+    let fs_message::Ingested::Stored(id) = stored else {
         panic!()
     };
     let conv = r.repo.conversations(None, false, None).await.unwrap().items[0].id;
@@ -55,7 +55,7 @@ async fn sender_lookup_needs_no_lock_of_the_engine_so_nothing_deadlocks() {
     let r = Rig::open().await;
     let mail = r
         .repo
-        .add_account(fs_messages_core::AccountSetup {
+        .add_account(fs_message::AccountSetup {
             address: "me@x".into(),
             kind: "mail".into(),
             secret: String::new(),
@@ -71,21 +71,21 @@ async fn sender_lookup_needs_no_lock_of_the_engine_so_nothing_deadlocks() {
             .await
     });
     r.faulty.entered.notified().await;
-    let mut raw = fs_messages_core::RawMessage::new(
-        fs_messages_core::ExternalId::new("uid", "2"),
-        fs_messages_core::ExternalId::new("thread", "2"),
-        fs_messages_core::Kind::Chat,
+    let mut raw = fs_message::RawMessage::new(
+        fs_message::ExternalId::new("uid", "2"),
+        fs_message::ExternalId::new("thread", "2"),
+        fs_message::Kind::Chat,
         common::AI,
         "hello",
     );
-    raw.encryption = fs_messages_core::Encryption::Mls;
+    raw.encryption = fs_message::Encryption::Mls;
     let stored = tokio::time::timeout(Duration::from_secs(1), r.repo.ingest(mail.id, raw))
         .await
         .expect("no deadlock")
         .unwrap();
     r.faulty.go.notify_one();
     holding.await.unwrap();
-    let fs_messages_core::Ingested::Stored(id) = stored else {
+    let fs_message::Ingested::Stored(id) = stored else {
         panic!()
     };
     let conv = r.repo.conversations(None, false, None).await.unwrap().items[0].id;
@@ -117,7 +117,7 @@ async fn the_last_look_before_a_class_allow() {
 #[tokio::test]
 async fn the_last_look_before_an_approval_is_used() {
     use fs_guard::{Arguments, Caller, Gate};
-    use fs_messages_core::MessageAction;
+    use fs_message::MessageAction;
     let r = Rig::open().await;
     let input = Arguments::from_text(r#"{"path":"/m"}"#).unwrap();
     let caller = Caller::new(common::AI);

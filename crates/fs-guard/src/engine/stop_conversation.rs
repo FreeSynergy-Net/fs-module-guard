@@ -5,7 +5,7 @@
 //! answered as `Unsupported`, after everything else was done.
 
 use fs_interfaces::provider::Unsupported;
-use fs_messages_core::TurnStopOutcome;
+use fs_message::TurnStopOutcome;
 use fs_objects::ObjectId;
 
 use super::core::GuardEngine;

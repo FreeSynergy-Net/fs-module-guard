@@ -10,7 +10,7 @@ use fs_guard::{
     GuardLogEntry, GuardRepository, LocalEnrolment, Method, OwnerOnly, TursoGuardRepository,
     Verdict,
 };
-use fs_messages_core::{MessengerConfig, MessengerRepo, ToolCallRisk};
+use fs_message::{MessengerConfig, MessengerRepo, ToolCallRisk};
 use fs_objects::TursoStore;
 use serde_json::Value;
 use tempfile::TempDir;

@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, World};
 use fs_guard::{Allowance, Arguments, Caller, Gate, Refusal, Verdict};
-use fs_messages_core::{Error, MessageAction, Messenger, ToolCallState};
+use fs_message::{Error, MessageAction, Messenger, ToolCallState};
 use serde_json::json;
 fn rm_home() -> serde_json::Value {
     json!({ "command": "rm -rf ~" })

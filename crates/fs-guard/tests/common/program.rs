@@ -8,7 +8,7 @@ use fs_guard::{
     AiGrant, Arguments, Caller, Gate, GuardError, Method, ObjectRef, Sensitivity,
     SensitivityLookup, Verdict, program_of,
 };
-use fs_messages_core::ToolCallRisk;
+use fs_message::ToolCallRisk;
 
 use super::{AI, PROGRAM, World};
 

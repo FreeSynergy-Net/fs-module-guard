@@ -7,7 +7,7 @@
 //! `check`, it can never give a verdict that `check` would have refused, and it never allows: at most
 //! it keeps a question.
 
-use fs_messages_core::ToolCallRisk;
+use fs_message::ToolCallRisk;
 
 use super::admin::usable_name;
 use super::doc::{CallRecord, GuardDoc, Invitation};

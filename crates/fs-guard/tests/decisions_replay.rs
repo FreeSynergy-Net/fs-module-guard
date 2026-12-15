@@ -4,11 +4,11 @@ mod common;
 
 use common::{OWNER, World, args};
 use fs_guard::{Allowance, Method, Question, Verdict};
-use fs_messages_core::{
+use fs_message::{
     Error, MessageAction, Messenger, ToolCallChoice, ToolCallDecision, ToolCallOutcome,
 };
 use serde_json::json;
-async fn send(w: &World, q: &Question, d: ToolCallDecision) -> fs_messages_core::Result<()> {
+async fn send(w: &World, q: &Question, d: ToolCallDecision) -> fs_message::Result<()> {
     w.repo
         .act(q.conversation, q.message, MessageAction::Decide(d))
         .await
@@ -129,7 +129,7 @@ async fn another_signature_for_the_same_bytes_is_the_same_proof() {
 
 #[tokio::test]
 async fn an_id_chosen_by_an_agent_identifies_nothing() {
-    use fs_messages_core::{Ingest, ToolCall, ToolCallKind};
+    use fs_message::{Ingest, ToolCall, ToolCallKind};
     let w = World::working().await;
     let q = w.ask("message.delete", args("/m")).await;
     // An agent reports a call on the question's message, naming the question's id.

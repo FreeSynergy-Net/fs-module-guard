@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use fs_messages_core::ToolCall;
+use fs_message::ToolCall;
 
 use super::core::GuardEngine;
 use super::lookup_once::OnceLookup;

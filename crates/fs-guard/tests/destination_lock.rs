@@ -11,7 +11,7 @@ use chrono::Duration;
 use common::destination::Switch;
 use common::{World, args};
 use fs_guard::Verdict;
-use fs_messages_core::{MessageAction, Messenger as _};
+use fs_message::{MessageAction, Messenger as _};
 
 /// Six questions that have expired, one that has not, and the source answering for now.
 async fn six_expired_and_one_live(sw: &std::sync::Arc<Switch>) -> (World, fs_guard::Question) {

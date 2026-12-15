@@ -10,9 +10,7 @@ use fs_guard::{
     Arguments, Caller, Gate, Guard, GuardConfig, GuardEngine, GuardProof, Method,
     TursoGuardRepository, Verdict, decide_arguments, signed_bytes,
 };
-use fs_messages_core::{
-    MessageAction, Messenger, MessengerConfig, MessengerRepo, ToolCallDecision,
-};
+use fs_message::{MessageAction, Messenger, MessengerConfig, MessengerRepo, ToolCallDecision};
 use fs_objects::{Cipher, EncryptionKey, OpenOptions, StaticKeyProvider, TursoStore};
 
 const OWNER: &str = "https://local.invalid/users/owner";

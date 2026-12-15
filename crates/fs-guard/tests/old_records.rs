@@ -6,7 +6,7 @@ mod common;
 
 use common::{World, args};
 use fs_guard::{Allowance, Refusal, Verdict};
-use fs_messages_core::{Error, MessageAction, Messenger as _};
+use fs_message::{Error, MessageAction, Messenger as _};
 use serde_json::json;
 
 /// What v0.2.0 left: the call, and no grant that names the program.
@@ -51,12 +51,8 @@ async fn an_approval_from_before_is_not_used_up_without_a_release() {
         Verdict::Refuse(Refusal::NotReleased)
     );
     // The approval is not lost by that: with a release it still counts, within its two minutes.
-    w.release(
-        common::AI,
-        fs_messages_core::ToolCallRisk::Changes,
-        "changes",
-    )
-    .await;
+    w.release(common::AI, fs_message::ToolCallRisk::Changes, "changes")
+        .await;
     assert!(matches!(
         w.check("message.delete", args("/m")).await,
         Verdict::Allow(Allowance::Once { call }) if call == q.call.id

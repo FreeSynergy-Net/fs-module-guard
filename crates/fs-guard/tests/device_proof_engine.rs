@@ -81,7 +81,7 @@ async fn a_nonce_is_single_use_across_methods() {
     let release = signed(Method::Release, &[AI.as_bytes(), b"readsOnly", b"message"]);
     let grant = fs_guard::AiGrant {
         profile: AI.into(),
-        risk: fs_messages_core::ToolCallRisk::ReadsOnly,
+        risk: fs_message::ToolCallRisk::ReadsOnly,
         program: "message".into(),
     };
     w.engine.release(&grant, &release).await.unwrap();

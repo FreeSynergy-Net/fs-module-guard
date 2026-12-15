@@ -4,7 +4,7 @@
 //! A [`GuardError`] is about the rest: what is not built, and what the store did.
 
 use fs_interfaces::provider::Unsupported;
-use fs_messages_core::{DecisionProblem, ToolCallRisk};
+use fs_message::{DecisionProblem, ToolCallRisk};
 
 /// Why something was refused. Nothing changed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -149,7 +149,7 @@ pub enum GuardError {
     DoneNotShown(String),
 }
 
-impl From<GuardError> for fs_messages_core::Error {
+impl From<GuardError> for fs_message::Error {
     fn from(e: GuardError) -> Self {
         match e {
             GuardError::Unsupported(u) => Self::Unsupported(u),

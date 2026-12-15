@@ -5,7 +5,7 @@ mod common;
 use std::sync::Arc;
 
 use common::{AI, OWNER, World, args, encrypted, engine_on};
-use fs_messages_core::{
+use fs_message::{
     AccountSetup, Ingest, Ingested, Kind, MessageAction, Messenger, MessengerConfig, MessengerRepo,
     RawMessage, SenderKind, ToolCallDecision,
 };
@@ -39,7 +39,7 @@ async fn the_decide_route_goes_to_the_guard_and_needs_a_proof() {
         .await;
     assert!(matches!(
         result,
-        Err(fs_messages_core::Error::DecisionRefused { .. })
+        Err(fs_message::Error::DecisionRefused { .. })
     ));
     let caps = w.repo.capabilities();
     assert!(caps.is_supported("toolcall.decide"));
@@ -64,11 +64,11 @@ async fn without_a_guard_decide_and_stop_answer_unsupported() {
     });
     assert!(matches!(
         repo.act(id, id, decide).await,
-        Err(fs_messages_core::Error::Unsupported(u)) if u.capability() == "toolcall.decide"
+        Err(fs_message::Error::Unsupported(u)) if u.capability() == "toolcall.decide"
     ));
     assert!(matches!(
         repo.stop(id).await,
-        Err(fs_messages_core::Error::Unsupported(u)) if u.capability() == "turn.stop"
+        Err(fs_message::Error::Unsupported(u)) if u.capability() == "turn.stop"
     ));
     let caps = repo.capabilities();
     assert!(!caps.is_supported("toolcall.decide"));
@@ -95,8 +95,8 @@ async fn without_a_guard_nobody_reads_as_an_ai() {
         .await
         .unwrap();
     let raw = RawMessage::new(
-        fs_messages_core::ExternalId::new("uid", "1"),
-        fs_messages_core::ExternalId::new("thread", "1"),
+        fs_message::ExternalId::new("uid", "1"),
+        fs_message::ExternalId::new("thread", "1"),
         Kind::Chat,
         AI,
         "hello",

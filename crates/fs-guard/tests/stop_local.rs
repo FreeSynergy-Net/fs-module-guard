@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, Device, FRIEND, OWNER, World, args};
 use fs_guard::{Guard, GuardError, GuardMode, Method, Refusal, Verdict};
-use fs_messages_core::{ToolCallOutcome, ToolCallRisk, ToolCallState};
+use fs_message::{ToolCallOutcome, ToolCallRisk, ToolCallState};
 use std::fmt::Write as _;
 
 #[tokio::test]

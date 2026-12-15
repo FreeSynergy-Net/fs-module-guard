@@ -10,13 +10,13 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use common::rigs::{Rig, eventually};
 use fs_guard::{Guard, GuardMode, Method, Refusal, Verdict};
-use fs_messages_core::{Provider, TurnScope, TurnStopOutcome};
+use fs_message::{Provider, TurnScope, TurnStopOutcome};
 use tokio::sync::Notify;
 struct Counts(Arc<Notify>);
 
 #[async_trait]
 impl Provider for Counts {
-    async fn stop_turns(&self, _scope: &TurnScope) -> fs_messages_core::Result<()> {
+    async fn stop_turns(&self, _scope: &TurnScope) -> fs_message::Result<()> {
         self.0.notify_one();
         Ok(())
     }
@@ -25,7 +25,7 @@ impl Provider for Counts {
 async fn with_provider(r: &Rig) -> Arc<Notify> {
     let account = r
         .repo
-        .add_account(fs_messages_core::AccountSetup {
+        .add_account(fs_message::AccountSetup {
             address: "a@x".into(),
             kind: "mail".into(),
             secret: String::new(),
@@ -38,7 +38,7 @@ async fn with_provider(r: &Rig) -> Arc<Notify> {
     notified
 }
 
-use fs_messages_core::Messenger as _;
+use fs_message::Messenger as _;
 
 #[tokio::test]
 async fn a_hanging_read_cannot_hold_up_the_stop_the_latch_is_first_and_providers_are_asked() {

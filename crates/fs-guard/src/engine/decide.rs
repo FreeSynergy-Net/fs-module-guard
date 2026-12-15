@@ -5,7 +5,7 @@
 //! the log. What a message shows is written afterwards and decides nothing. On a stale or settled
 //! refusal listeners hear how the call stands, from memory only, (an open question is looked up outside the lock, the rest shows the destination as unknown).
 
-use fs_messages_core::{DecisionProblem, ToolCallDecision};
+use fs_message::{DecisionProblem, ToolCallDecision};
 use fs_objects::ObjectId;
 
 use super::core::GuardEngine;

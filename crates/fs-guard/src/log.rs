@@ -11,7 +11,7 @@
 //! per participant and tool, for the same reason.
 
 use chrono::{DateTime, Utc};
-use fs_messages_core::ToolCallRisk;
+use fs_message::ToolCallRisk;
 use fs_objects::{ActivityKind, ObjectId};
 use serde::{Deserialize, Serialize};
 

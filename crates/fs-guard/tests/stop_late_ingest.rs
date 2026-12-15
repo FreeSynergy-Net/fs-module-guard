@@ -11,7 +11,7 @@ use std::time::Duration;
 use common::rigs::Rig;
 use common::{AI, OTHER_AI, World};
 use fs_guard::{Guard, Method, Verdict};
-use fs_messages_core::{
+use fs_message::{
     Encryption, ExternalId, Ingest, Ingested, Kind, Messenger, MessengerRepo, RawMessage,
     RawToolCall, ToolCall, ToolCallKind, ToolCallOutcome, ToolCallState,
 };
@@ -100,7 +100,7 @@ async fn a_message_met_by_a_stop_between_question_and_write_is_cancelled() {
     let r = Rig::open().await;
     let account = r
         .repo
-        .add_account(fs_messages_core::AccountSetup {
+        .add_account(fs_message::AccountSetup {
             address: "me@x".into(),
             kind: "matrix".into(),
             secret: String::new(),

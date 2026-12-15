@@ -159,7 +159,7 @@ impl GuardEngine {
         }
     }
 
-    async fn end_turns(self: Arc<Self>) -> Result<Vec<fs_messages_core::TurnStop>, String> {
+    async fn end_turns(self: Arc<Self>) -> Result<Vec<fs_message::TurnStop>, String> {
         let Some(port) = self.port.get() else {
             return Ok(vec![]);
         };

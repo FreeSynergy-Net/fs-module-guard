@@ -7,7 +7,7 @@ use common::events::{drain, listen, next_call, refused_as};
 
 use common::{AI, World, args};
 use fs_guard::{Arguments, Caller, Gate, Verdict};
-use fs_messages_core::{
+use fs_message::{
     DecisionProblem as P, EventFilter, MessageAction, Messenger, ToolCallOutcome, ToolCallState,
 };
 #[test]

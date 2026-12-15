@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use common::{AI, OWNER, encrypted};
-use fs_messages_core::{
+use fs_message::{
     EngineGuard, Messenger, MessengerConfig, MessengerRepo, Result, SenderKind, SenderLookup,
     ToolCall, ToolCallDecision, ToolCallOutcome, ToolCallState,
 };

@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 
 use common::{AI, Device, FRIEND, World, args};
 use fs_guard::{Guard, Method};
-use fs_messages_core::{
+use fs_message::{
     DecisionProblem as P, Error, EventFilter, MessageAction, Messenger, ToolCallOutcome,
     ToolCallState,
 };

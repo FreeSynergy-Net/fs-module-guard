@@ -105,7 +105,7 @@ async fn an_unwritten_stop_survives_a_restart_with_nothing_coming_back() {
 
 #[tokio::test]
 async fn an_approved_destructive_call_does_not_come_back_after_a_restart() {
-    use fs_messages_core::{MessageAction, Messenger};
+    use fs_message::{MessageAction, Messenger};
     let w = World::working().await;
     let q = w.ask("message.delete", common::args("/m")).await;
     let d = w

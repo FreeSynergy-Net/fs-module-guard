@@ -6,7 +6,7 @@ mod common;
 
 use common::{AI, OTHER_AI, World};
 use fs_guard::Guard;
-use fs_messages_core::{
+use fs_message::{
     Ingest, Ingested, Messenger, ToolCall, ToolCallKind, ToolCallOutcome, ToolCallState,
 };
 use fs_objects::ObjectId;

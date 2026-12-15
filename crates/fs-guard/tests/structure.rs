@@ -7,12 +7,6 @@ use std::process::{Command, Output};
 const CORE_TOML: &str = include_str!(concat!(env!("CORE_DIR"), "/Cargo.toml"));
 const TRAITS: &str = include_str!(concat!(env!("CORE_DIR"), "/src/provider/traits.rs"));
 
-/// INTERIM: the same `[patch]` as the workspace (the legacy core names the old org URLs of the two pins).
-const PATCH: &str = "[patch.\"https://github.com/FreeSynergy/fs-objects\"]\n\
-    fs-objects = { git = \"https://github.com/FreeSynergy-Net/fs-kernel-objects.git\", tag = \"v0.0.6\" }\n\
-    [patch.\"https://github.com/FreeSynergy/fs-interfaces\"]\n\
-    fs-interfaces = { git = \"https://github.com/FreeSynergy-Net/fs-kernel-interfaces.git\", tag = \"v0.0.27\" }\n";
-
 fn check(dir: &Path, target: &Path, code: &str) -> Output {
     let src = dir.join("src");
     std::fs::create_dir_all(&src).unwrap();
@@ -57,7 +51,7 @@ fn nobody_outside_can_build_the_capabilities_or_reach_a_guard_from_a_gate() {
         format!(
             "[package]\nname = \"structure\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n\
              [dependencies]\nfs-guard = {{ path = \"{guard}\" }}\n\
-             fs-messages-core = {{ path = \"{}\" }}\n\n[workspace]\n\n{PATCH}",
+             fs-message = {{ path = \"{}\" }}\n\n[workspace]\n",
             core.display()
         ),
     )
@@ -81,7 +75,7 @@ fn nobody_outside_can_build_the_capabilities_or_reach_a_guard_from_a_gate() {
     );
     for (code, why) in [
         (
-            "pub fn f() { let _ = fs_messages_core::GuardPort { repo: std::sync::Weak::new() }; }\n",
+            "pub fn f() { let _ = fs_message::GuardPort { repo: std::sync::Weak::new() }; }\n",
             "`GuardPort` must not be built from outside",
         ),
         (
@@ -93,11 +87,11 @@ fn nobody_outside_can_build_the_capabilities_or_reach_a_guard_from_a_gate() {
             "a `Gate` must have no `Guard` method",
         ),
         (
-            "use fs_messages_core::Messenger;\npub fn f(m: &dyn Messenger) { let _ = m.guard(); }\n",
+            "use fs_message::Messenger;\npub fn f(m: &dyn Messenger) { let _ = m.guard(); }\n",
             "`Messenger` must have no way to the guard",
         ),
         (
-            "use fs_guard::Gate;\npub async fn f(g: &dyn Gate, c: &fs_guard::Caller, a: &fs_guard::Arguments) { let _ = g.check(c, \"x\", a, fs_messages_core::ToolCallRisk::ReadsOnly).await; }\n",
+            "use fs_guard::Gate;\npub async fn f(g: &dyn Gate, c: &fs_guard::Caller, a: &fs_guard::Arguments) { let _ = g.check(c, \"x\", a, fs_message::ToolCallRisk::ReadsOnly).await; }\n",
             "`check` must take no risk from a caller",
         ),
     ] {

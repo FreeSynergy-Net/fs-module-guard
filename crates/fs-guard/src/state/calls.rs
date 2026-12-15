@@ -8,7 +8,7 @@
 //! same two rules. The risk comes from the table, and no input makes it `unknown`.
 
 use chrono::{DateTime, Duration, Utc};
-use fs_messages_core::ToolCallRisk;
+use fs_message::ToolCallRisk;
 use fs_objects::ObjectId;
 
 use super::doc::{CallRecord, GuardDoc};

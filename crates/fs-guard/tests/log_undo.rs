@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, OWNER, World, args};
 use fs_guard::{AiGrant, Guard, GuardMode, Method, Refusal, Verdict};
-use fs_messages_core::{MessageAction, Messenger, ToolCallOutcome, ToolCallRisk, ToolCallState};
+use fs_message::{MessageAction, Messenger, ToolCallOutcome, ToolCallRisk, ToolCallState};
 use fs_objects::{ActivityFilter, ActivityKind, Store};
 use std::fmt::Write as _;
 
@@ -202,7 +202,7 @@ async fn undo_of_what_a_message_shows_does_not_bring_a_settled_call_back() {
         .act(q.conversation, q.message, MessageAction::Decide(click))
         .await;
     assert!(
-        matches!(&result, Err(fs_messages_core::Error::DecisionRefused { detail: t, .. }) if t.contains("settled")),
+        matches!(&result, Err(fs_message::Error::DecisionRefused { detail: t, .. }) if t.contains("settled")),
         "{result:?}"
     );
     assert!(!matches!(

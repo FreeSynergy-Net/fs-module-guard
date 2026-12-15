@@ -7,7 +7,7 @@
 use std::sync::PoisonError;
 
 use async_trait::async_trait;
-use fs_messages_core::{ToolCallOutcome, ToolCallRisk};
+use fs_message::{ToolCallOutcome, ToolCallRisk};
 
 use super::core::GuardEngine;
 use super::lookup_once::OnceLookup;

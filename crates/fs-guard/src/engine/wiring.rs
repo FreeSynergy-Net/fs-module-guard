@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use fs_messages_core::{
+use fs_message::{
     EngineGuard, Error, MessengerRepo, Result as CoreResult, SenderKind, SenderLookup,
     ToolCallDecision,
 };

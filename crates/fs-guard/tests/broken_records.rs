@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, OWNER, World, args};
 use fs_guard::{Guard, GuardMode, Refusal, Verdict};
-use fs_messages_core::ToolCallRisk;
+use fs_message::ToolCallRisk;
 use serde_json::{Value, json};
 
 type Breaks = Box<dyn Fn(&mut Value)>;

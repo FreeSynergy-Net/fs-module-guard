@@ -19,8 +19,8 @@ use crate::signed::Method;
 use crate::state::{GuardDoc, ProofRequest, check_program_argument};
 
 /// The arguments of `release`: the profile, and the risk by its contract name.
-pub(crate) fn risk_name(risk: fs_messages_core::ToolCallRisk) -> &'static str {
-    use fs_messages_core::ToolCallRisk as R;
+pub(crate) fn risk_name(risk: fs_message::ToolCallRisk) -> &'static str {
+    use fs_message::ToolCallRisk as R;
     match risk {
         R::ReadsOnly => "readsOnly",
         R::Changes => "changes",

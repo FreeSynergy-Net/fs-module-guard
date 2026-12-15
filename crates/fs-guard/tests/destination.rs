@@ -12,7 +12,7 @@ use common::{AI, World, args};
 use fs_guard::{
     Arguments, Caller, Destination, DestinationLookup, Gate, NoDestinations, Question, Verdict,
 };
-use fs_messages_core::ToolCallRisk as R;
+use fs_message::ToolCallRisk as R;
 
 const UNKNOWN: &str = "unbekannt";
 

@@ -11,7 +11,7 @@ use common::{AI, World, args};
 use fs_guard::{
     Allowance, Arguments, Caller, CapabilityRule, Gate, Guard, Verdict, capability_rule,
 };
-use fs_messages_core::{
+use fs_message::{
     AccountSetup, Encryption, ExternalId, FetchBatch, Ingest, Kind, MessageAction, Messenger,
     Provider, ProviderCursor, RawMessage, SenderKind, ToolCallOutcome, ToolCallRisk,
 };
@@ -145,7 +145,7 @@ struct OneMessage;
 
 #[async_trait]
 impl Provider for OneMessage {
-    async fn fetch(&self, _since: Option<&ProviderCursor>) -> fs_messages_core::Result<FetchBatch> {
+    async fn fetch(&self, _since: Option<&ProviderCursor>) -> fs_message::Result<FetchBatch> {
         Ok(FetchBatch {
             messages: vec![from_ai("m1")],
             next: Some(ProviderCursor("after-m1".into())),
@@ -186,10 +186,7 @@ async fn conversation_stop_asks_the_provider_even_if_settling_fails() {
     struct Counts(Arc<Notify>);
     #[async_trait]
     impl Provider for Counts {
-        async fn stop_turns(
-            &self,
-            _: &fs_messages_core::TurnScope,
-        ) -> fs_messages_core::Result<()> {
+        async fn stop_turns(&self, _: &fs_message::TurnScope) -> fs_message::Result<()> {
             self.0.notify_one();
             Ok(())
         }

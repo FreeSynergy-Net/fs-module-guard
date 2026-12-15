@@ -8,7 +8,7 @@ use common::{AI, World, args};
 use fs_guard::{
     CapabilityRule, Refusal, Verdict, capability_rule, is_secret_name, provisional_table,
 };
-use fs_messages_core::ToolCallRisk as R;
+use fs_message::ToolCallRisk as R;
 
 const SECRET: &[&str] = &[
     "account.secret",

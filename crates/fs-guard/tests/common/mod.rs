@@ -21,7 +21,7 @@ use fs_guard::{
     GuardEngine, GuardProof, LocalEnrolment, Method, OwnerOnly, Question, STATE_ID,
     TursoGuardRepository, Verdict, decide_arguments, signed_bytes,
 };
-use fs_messages_core::{
+use fs_message::{
     Account, AccountSetup, Ingest, Ingested, Kind, Messenger, MessengerConfig, MessengerRepo,
     RawMessage, ToolCall, ToolCallDecision, ToolCallRisk,
 };
@@ -258,15 +258,15 @@ impl World {
         account: ObjectId,
         id: &str,
         sender: &str,
-    ) -> fs_messages_core::Result<Ingested> {
+    ) -> fs_message::Result<Ingested> {
         let mut raw = RawMessage::new(
-            fs_messages_core::ExternalId::new("uid", id),
-            fs_messages_core::ExternalId::new("thread", "t"),
+            fs_message::ExternalId::new("uid", id),
+            fs_message::ExternalId::new("thread", "t"),
             Kind::Chat,
             sender,
             "hello",
         );
-        raw.encryption = fs_messages_core::Encryption::Mls;
+        raw.encryption = fs_message::Encryption::Mls;
         self.repo.ingest(account, raw).await
     }
 

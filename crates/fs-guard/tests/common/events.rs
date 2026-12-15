@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use fs_guard::Question;
-use fs_messages_core::{
+use fs_message::{
     DecisionProblem as P, Error, Event, EventFilter, Listener, MessageAction, Messenger,
     Subscription, ToolCall, ToolCallDecision,
 };

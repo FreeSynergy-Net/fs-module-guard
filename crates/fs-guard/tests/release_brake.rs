@@ -7,7 +7,7 @@ use fs_guard::{
     AiGrant, Allowance, Arguments, Caller, Gate, Guard, GuardError, Refusal, Verdict,
     can_be_released,
 };
-use fs_messages_core::{ToolCallChoice, ToolCallRisk as R};
+use fs_message::{ToolCallChoice, ToolCallRisk as R};
 use serde_json::json;
 
 #[tokio::test]

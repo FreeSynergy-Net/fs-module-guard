@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, Device, FRIEND, OWNER, World, args};
 use fs_guard::{AiGrant, Guard, GuardError, Method, Refusal, Verdict, id_key};
-use fs_messages_core::{MessageAction, Messenger, SenderKind, ToolCallOutcome, ToolCallRisk};
+use fs_message::{MessageAction, Messenger, SenderKind, ToolCallOutcome, ToolCallRisk};
 use std::fmt::Write as _;
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut s, b| {

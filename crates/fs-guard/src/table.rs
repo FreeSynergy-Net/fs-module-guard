@@ -5,7 +5,7 @@
 //! because one method has mixed risk; `action_capability` is exhaustive, so a new member will not
 //! compile until it has a name here.
 
-use fs_messages_core::{MessageAction, ToolCallRisk as R};
+use fs_message::{MessageAction, ToolCallRisk as R};
 
 use crate::secret_name::is_secret_name;
 

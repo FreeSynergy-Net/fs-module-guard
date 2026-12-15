@@ -11,7 +11,7 @@ use crate::arguments::Arguments;
 use crate::error::{GuardError, Refusal};
 use crate::model::{AiGrant, Caller, GuardProof, GuardState, StopReport, Verdict};
 use crate::sensitivity::ObjectRef;
-use fs_messages_core::ToolCallOutcome;
+use fs_message::ToolCallOutcome;
 
 /// Entry for anyone who wants to act. There is no way to hand it a risk.
 #[async_trait]

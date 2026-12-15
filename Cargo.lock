@@ -586,7 +586,7 @@ dependencies = [
  "chrono",
  "ed25519-compact",
  "fs-interfaces",
- "fs-messages-core",
+ "fs-message",
  "fs-objects",
  "getrandom 0.3.4",
  "serde",
@@ -609,9 +609,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "fs-messages-core"
-version = "0.0.3"
-source = "git+https://github.com/FreeSynergy-Net/fs-messages?rev=fed08d49bfc3ac82437d47854d282c55443cf4f9#fed08d49bfc3ac82437d47854d282c55443cf4f9"
+name = "fs-message"
+version = "0.0.1"
+source = "git+https://github.com/FreeSynergy-Net/fs-module-message.git?rev=88b07fea1d29b116084835c894502c1baa35b91b#88b07fea1d29b116084835c894502c1baa35b91b"
 dependencies = [
  "async-trait",
  "chrono",

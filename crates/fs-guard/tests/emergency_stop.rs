@@ -4,9 +4,7 @@ mod common;
 
 use common::{AI, OWNER, World, args};
 use fs_guard::{AiGrant, Gate, Guard, GuardError, GuardMode, Refusal, Verdict};
-use fs_messages_core::{
-    Error, MessageAction, Messenger, ToolCallOutcome, ToolCallRisk, ToolCallState,
-};
+use fs_message::{Error, MessageAction, Messenger, ToolCallOutcome, ToolCallRisk, ToolCallState};
 use serde_json::json;
 #[tokio::test]
 async fn stop_refuses_every_ai_takes_all_releases_and_settles_all_calls() {
@@ -74,7 +72,7 @@ async fn a_late_decision_after_the_stop_gets_a_problem() {
     assert!(matches!(
         result,
         Err(Error::DecisionRefused {
-            problem: fs_messages_core::DecisionProblem::Settled,
+            problem: fs_message::DecisionProblem::Settled,
             ..
         })
     ));

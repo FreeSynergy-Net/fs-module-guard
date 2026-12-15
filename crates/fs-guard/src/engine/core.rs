@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex as StdMutex, OnceLock, Weak};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use fs_messages_core::GuardPort;
+use fs_message::GuardPort;
 use tokio::sync::Mutex;
 
 use super::marker;

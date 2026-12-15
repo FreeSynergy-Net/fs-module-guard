@@ -1,5 +1,5 @@
-//! Finds the checkout of the legacy `fs-messages-core` (a git dependency) for the tests that read its
-//! sources, and exports its directory as `CORE_DIR`. INTERIM, goes with the dependency (order O2).
+//! Finds the checkout of the `fs-message` (a git dependency) for the tests that read its
+//! sources, and exports its directory as `CORE_DIR`. Keeps the tests that read the core sources working.
 
 use std::process::Command;
 
@@ -13,9 +13,9 @@ fn main() {
     let json: serde_json::Value = serde_json::from_slice(&out.stdout).expect("metadata json");
     let manifest = json["packages"]
         .as_array()
-        .and_then(|p| p.iter().find(|p| p["name"] == "fs-messages-core"))
+        .and_then(|p| p.iter().find(|p| p["name"] == "fs-message"))
         .and_then(|p| p["manifest_path"].as_str())
-        .expect("fs-messages-core in metadata");
+        .expect("fs-message in metadata");
     // Windows: backslashes, and they would be escapes in the TOML the structure test writes; use slashes.
     let dir = std::path::Path::new(manifest)
         .parent()

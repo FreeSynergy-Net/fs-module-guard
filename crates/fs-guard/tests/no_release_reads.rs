@@ -23,7 +23,7 @@ async fn an_invited_ai_without_a_release_is_refused_a_read_not_asked() {
 #[tokio::test]
 async fn a_released_reads_only_class_still_asks_for_a_read_that_names_no_object() {
     let w = World::with_ai().await;
-    w.release(AI, fs_messages_core::ToolCallRisk::ReadsOnly, "readsOnly")
+    w.release(AI, fs_message::ToolCallRisk::ReadsOnly, "readsOnly")
         .await;
     let input = Arguments::from_text(r#"{"path":"/"}"#).unwrap();
     let verdict = w

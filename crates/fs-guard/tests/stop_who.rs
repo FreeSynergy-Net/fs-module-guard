@@ -137,7 +137,7 @@ async fn it_works_with_no_messenger_at_all() {
     );
     let grant = fs_guard::AiGrant {
         profile: AI.into(),
-        risk: fs_messages_core::ToolCallRisk::ReadsOnly,
+        risk: fs_message::ToolCallRisk::ReadsOnly,
         program: "message".into(),
     };
     engine.release(&grant, &release).await.unwrap();

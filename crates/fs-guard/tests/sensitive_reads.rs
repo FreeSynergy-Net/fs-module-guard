@@ -13,7 +13,7 @@ use fs_guard::{
     Allowance, Arguments, Caller, Gate, Guard, NoMarks, Refusal, Sensitivity, SensitivityLookup,
     Verdict,
 };
-use fs_messages_core::{
+use fs_message::{
     Error, MessageAction, Messenger, ToolCallChoice, ToolCallOutcome, ToolCallRisk as R,
 };
 use serde_json::json;
