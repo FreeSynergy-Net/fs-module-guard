@@ -155,16 +155,18 @@ impl GuardEngine {
                 Some(format!("{} messages could not be read", found.unreadable)),
             ),
             Ok(found) => (found.settled, None),
-            Err(e) => (0, Some(e.to_string())),
+            Err(e) => (0, Some(e.detail().to_string())),
         }
     }
 
-    async fn end_turns(self: Arc<Self>) -> Result<Vec<fs_messages_core::TurnStop>, String> {
+    async fn end_turns(
+        self: Arc<Self>,
+    ) -> Result<Vec<fs_module_message_contract::TurnStop>, String> {
         let Some(port) = self.port.get() else {
             return Ok(vec![]);
         };
         port.stop_turns(None, self.config.turn_wait)
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.detail().to_string())
     }
 }

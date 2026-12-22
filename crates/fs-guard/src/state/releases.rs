@@ -5,7 +5,7 @@
 //! at all, whatever a record says. Nothing is released by default. Where the text goes is not part of
 //! a grant (strategy 4d(4)): the engine finds it out when it shows a question (`DestinationLookup`).
 
-use fs_messages_core::ToolCallRisk;
+use fs_module_message_contract::ToolCallRisk;
 
 use super::doc::GuardDoc;
 use crate::model::AiGrant;

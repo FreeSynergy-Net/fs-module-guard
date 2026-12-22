@@ -10,9 +10,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use fs_messages_core::{
-    EngineGuard, Error, MessengerRepo, Result as CoreResult, SenderKind, SenderLookup,
-    ToolCallDecision,
+use fs_kernel_interfaces::module::Refusal as DoorRefusal;
+use fs_module_message_contract::{
+    EngineGuard, GuardAttach, GuardWrites, ReportGate, SenderKind, SenderLookup, SenderName,
+    StoreIdentity, ToolCallDecision,
 };
 use fs_objects::ObjectId;
 
@@ -31,34 +32,38 @@ impl EngineGuard for Route {
         conversation: ObjectId,
         message: ObjectId,
         decision: ToolCallDecision,
-    ) -> CoreResult<()> {
-        match self.0.decide_call(conversation, message, &decision).await {
-            Err(GuardError::Refused(refusal)) => Err(Error::DecisionRefused {
-                problem: refusal.decision_problem(),
-                detail: refusal.to_string(),
-            }),
-            other => Ok(other?),
-        }
+    ) -> Result<(), DoorRefusal> {
+        self.0
+            .decide_call(conversation, message, &decision)
+            .await
+            .map_err(DoorRefusal::from)
     }
 
-    async fn stop_conversation(&self, conversation: ObjectId) -> CoreResult<()> {
-        Ok(self.0.stop_conversation_now(conversation).await?)
+    async fn stop_conversation(&self, conversation: ObjectId) -> Result<(), DoorRefusal> {
+        self.0
+            .stop_conversation_now(conversation)
+            .await
+            .map_err(DoorRefusal::from)
     }
 
-    async fn open_for_reports(&self, sender: &str) -> bool {
+    async fn open_for_reports(&self, sender: &SenderName) -> ReportGate {
         // Only "not invited" leaves the program open: stopped, missing and unreadable all shut.
-        matches!(
-            self.0.admission(sender, self.0.config.sender_wait).await,
-            Ok(()) | Err(Refusal::NotInvited)
-        )
+        match self
+            .0
+            .admission(sender.as_str(), self.0.config.sender_wait)
+            .await
+        {
+            Ok(()) | Err(Refusal::NotInvited) => ReportGate::Open,
+            Err(_) => ReportGate::Shut,
+        }
     }
 }
 
 #[async_trait]
 impl SenderLookup for Route {
-    async fn sender_kind(&self, sender: &str) -> SenderKind {
+    async fn sender_kind(&self, sender: &SenderName) -> SenderKind {
         match self.0.view_within(self.0.config.sender_wait).await {
-            View::Doc(doc) if doc.is_invited(&id_key(sender)) => SenderKind::Ai,
+            View::Doc(doc) if doc.is_invited(&id_key(sender.as_str())) => SenderKind::Ai,
             _ => SenderKind::Unknown,
         }
     }
@@ -80,25 +85,25 @@ impl GuardEngine {
         }
     }
 
-    /// Put this guard into a messenger: `decide` and `stop` go here from now on. A failure is fatal for
-    /// the program: without it those answer `Unsupported`, and no question can be asked. Works once
-    /// per guard and messenger, before any provider is registered, and not on the messenger's own store:
-    /// the hub pushes a store's log. Without it the stop still works, and says what it could not reach.
-    pub fn attach(self: &Arc<Self>, messenger: &MessengerRepo) -> Result<(), GuardError> {
+    /// Put this guard into the message module: `decide` and `stop` go here from now on. The module attaches it
+    /// (`GuardAttach`) and hands back the write capability; a refusal (a second guard, a provider registered
+    /// already, the module's own store) is fatal for the program: without it no question can be asked. Works
+    /// once per guard. Without it the stop still works, and says what it could not reach.
+    pub fn attach<M>(self: &Arc<Self>, module: &M) -> Result<(), GuardError>
+    where
+        M: GuardAttach,
+        M::Port: GuardWrites + 'static,
+    {
         if self.port.get().is_some() {
             return Err(GuardError::AttachRefused("attached already".into()));
         }
-        if self.repo.store_address() == Some(messenger.store_address()) {
-            return Err(GuardError::AttachRefused(
-                "the guard needs a store of its own".into(),
-            ));
-        }
         let route = Arc::new(Route(self.clone()));
-        let port = messenger
-            .install_guard(route.clone(), route)
-            .map_err(|e| GuardError::AttachRefused(e.to_string()))?;
+        let store = self.repo.store_address().map(StoreIdentity::new);
+        let port = module
+            .attach(route.clone(), route, store)
+            .map_err(|e| GuardError::AttachRefused(e.detail().to_owned()))?;
         self.port
-            .set(port)
+            .set(Box::new(port))
             .map_err(|_| GuardError::AttachRefused("attached already".into()))
     }
 }

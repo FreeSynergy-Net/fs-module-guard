@@ -5,7 +5,7 @@
 //! come later and answer `Unsupported`. An AI never gets here: the engine refuses a signer marked as AI
 //! before asking this (ADR 0056), so no implementation can let one through.
 
-use fs_interfaces::provider::Unsupported;
+use fs_kernel_interfaces::provider::Unsupported;
 
 /// Who may pull the stop.
 pub trait StopPermission: Send + Sync {

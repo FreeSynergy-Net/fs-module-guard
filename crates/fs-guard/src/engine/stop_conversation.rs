@@ -4,8 +4,8 @@
 //! failure skips the next. Needs no proof: it can only end work. A provider that cannot end a turn is
 //! answered as `Unsupported`, after everything else was done.
 
-use fs_interfaces::provider::Unsupported;
-use fs_messages_core::TurnStopOutcome;
+use fs_kernel_interfaces::provider::Unsupported;
+use fs_module_message_contract::TurnStopOutcome;
 use fs_objects::ObjectId;
 
 use super::core::GuardEngine;
@@ -59,8 +59,8 @@ impl GuardEngine {
         if let Some(why) = not_written {
             return Err(GuardError::NotPersisted(why));
         }
-        let settled = settled.map_err(|e| GuardError::DoneNotShown(e.to_string()));
-        let turns = turns.map_err(|e| GuardError::DoneNotShown(e.to_string()))?;
+        let settled = settled.map_err(|e| GuardError::DoneNotShown(e.detail().to_string()));
+        let turns = turns.map_err(|e| GuardError::DoneNotShown(e.detail().to_string()))?;
         settled?;
         if let Some(why) = not_logged {
             return Err(GuardError::DoneNotShown(why));

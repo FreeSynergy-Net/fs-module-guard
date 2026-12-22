@@ -7,7 +7,7 @@
 use std::sync::PoisonError;
 
 use async_trait::async_trait;
-use fs_messages_core::{ToolCallOutcome, ToolCallRisk};
+use fs_module_message_contract::{ToolCallOutcome, ToolCallRisk};
 
 use super::core::GuardEngine;
 use super::lookup_once::OnceLookup;
@@ -63,7 +63,7 @@ impl GuardEngine {
         tokio::time::timeout(self.config.store_wait, update)
             .await
             .map_err(|_| "the messenger did not answer in time".to_string())?
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.detail().to_string())
     }
 
     pub(super) async fn log_entry(&self, entry: &GuardLogEntry) -> Result<(), String> {

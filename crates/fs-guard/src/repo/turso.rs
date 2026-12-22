@@ -57,7 +57,7 @@ impl TursoGuardRepository {
         }
         let id = STATE_ID
             .parse()
-            .map_err(|e: fs_objects::Error| e.to_string())?;
+            .map_err(|e: fs_objects::ModelError| e.to_string())?;
         let mut claimed = CLAIMED.lock().unwrap_or_else(PoisonError::into_inner);
         if !claimed.insert(address(&store)) {
             return Err("this store already has a guard".into());

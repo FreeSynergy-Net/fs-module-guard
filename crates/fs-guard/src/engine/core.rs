@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex as StdMutex, OnceLock, Weak};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use fs_messages_core::GuardPort;
+use fs_module_message_contract::GuardWrites;
 use tokio::sync::Mutex;
 
 use super::marker;
@@ -112,7 +112,7 @@ pub struct GuardEngine {
     pub(super) retrying: AtomicBool,
     pub(super) retries: StdMutex<HashMap<String, Retries>>,
     pub(super) class_logged: StdMutex<HashMap<(String, String), DateTime<Utc>>>,
-    pub(super) port: OnceLock<GuardPort>,
+    pub(super) port: OnceLock<Box<dyn GuardWrites>>,
     pub(super) sensitivity: OnceLock<Arc<dyn SensitivityLookup>>,
     pub(super) destinations: OnceLock<Arc<dyn DestinationLookup>>,
 }

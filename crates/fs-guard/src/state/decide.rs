@@ -6,7 +6,7 @@
 //! the person saw. A decision has no nonce; its signed bytes are single use.
 
 use chrono::{DateTime, Utc};
-use fs_messages_core::{ToolCallChoice, ToolCallDecision};
+use fs_module_message_contract::{ToolCallChoice, ToolCallDecision};
 use fs_objects::ObjectId;
 
 use super::calls::Limits;

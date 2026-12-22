@@ -7,14 +7,11 @@ repository.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
-build = "build.rs"
 
 [dependencies]
-# INTERIM dev pin: the legacy core by git rev (fed08d4, the commit the guard was moved from). Replaced by
-# fs-module-message (MB-5 order O2) and the contracts fs-kernel-guard / fs-kernel-message-provider (O6/O7).
-fs-messages-core = { git = "https://github.com/FreeSynergy-Net/fs-messages", version = "0.0.3", rev = "fed08d49bfc3ac82437d47854d282c55443cf4f9" }
-fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-kernel-objects.git", version = "0.0.6", tag = "v0.0.6" }
-fs-interfaces = { git = "https://github.com/FreeSynergy-Net/fs-kernel-interfaces.git", version = "0.0.27", tag = "v0.0.27" }
+fs-module-message-contract = { version = "0.2", registry = "freesynergy" }
+fs-objects = { version = "0.5.0", registry = "freesynergy" }
+fs-kernel-interfaces = { version = "0.8.1", registry = "freesynergy" }
 # Ed25519 in pure Rust, MIT. Not ed25519-dalek: that and curve25519-dalek are BSD-3-Clause.
 ed25519-compact = { version = "2.6", default-features = false, features = ["std"] }
 # MIT OR Apache-2.0. Digests and single-use keys.
@@ -32,9 +29,7 @@ unicode-normalization = "0.1"
 unicode-security = "0.1"
 
 [dev-dependencies]
-fs-messages-core = { git = "https://github.com/FreeSynergy-Net/fs-messages", version = "0.0.3", rev = "fed08d49bfc3ac82437d47854d282c55443cf4f9", features = ["test-support"] }
+fs-module-message-contract = { version = "0.2", registry = "freesynergy", features = ["conformance"] }
 tokio = { version = "1", features = ["full"] }
 tempfile = "3"
-
-[build-dependencies]
-serde_json = "1"
+fs-types = { version = "0.2", registry = "freesynergy" }

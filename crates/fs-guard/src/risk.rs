@@ -5,7 +5,7 @@
 //! `actsForPerson` ask every time whatever is stored. There is no "allow this class" in any question
 //! (strategy 4d(1), 2026-11-07): a release is only ever given by a person through `Guard::release`.
 
-use fs_messages_core::ToolCallRisk;
+use fs_module_message_contract::ToolCallRisk;
 
 /// Whether a person may release this class at all. Only `readsOnly` and `changes`.
 pub fn can_be_released(risk: ToolCallRisk) -> bool {

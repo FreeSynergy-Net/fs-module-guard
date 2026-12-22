@@ -3,8 +3,10 @@
 //! Pattern: none, allowed by section 2 (error lists via `thiserror`; `decision_problem` and `From` only rename a variant). A [`Refusal`] means nothing changed, and names the rule.
 //! A [`GuardError`] is about the rest: what is not built, and what the store did.
 
-use fs_interfaces::provider::Unsupported;
-use fs_messages_core::{DecisionProblem, ToolCallRisk};
+use fs_kernel_interfaces::module::Refusal as DoorRefusal;
+use fs_kernel_interfaces::provider::Unsupported;
+use fs_module_message_contract::ToolCallRisk;
+use fs_module_message_contract::refusal::{self as door, DecisionRefusal};
 
 /// Why something was refused. Nothing changed.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -118,12 +120,12 @@ pub enum Refusal {
 impl Refusal {
     /// The named problem of the contract, when this refuses a decision. Whatever has no name of its
     /// own (an id that is no call here, a stopped program with a call still open) is `Invalid`.
-    pub fn decision_problem(&self) -> DecisionProblem {
+    pub fn decision_refusal(&self) -> DecisionRefusal {
         match self {
-            Self::DigestMismatch | Self::RevisionMismatch => DecisionProblem::Stale,
-            Self::SettledCall => DecisionProblem::Settled,
-            Self::SignerNotAskedOf => DecisionProblem::NotAskedOf,
-            _ => DecisionProblem::Invalid,
+            Self::DigestMismatch | Self::RevisionMismatch => DecisionRefusal::Stale,
+            Self::SettledCall => DecisionRefusal::Settled,
+            Self::SignerNotAskedOf => DecisionRefusal::NotAskedOf,
+            _ => DecisionRefusal::Invalid,
         }
     }
 }
@@ -149,14 +151,13 @@ pub enum GuardError {
     DoneNotShown(String),
 }
 
-impl From<GuardError> for fs_messages_core::Error {
+impl From<GuardError> for DoorRefusal {
     fn from(e: GuardError) -> Self {
         match e {
-            GuardError::Unsupported(u) => Self::Unsupported(u),
-            GuardError::Refused(Refusal::Unavailable) => {
-                Self::GuardUnavailable(Refusal::Unavailable.to_string())
-            }
-            other => Self::GuardRefused(other.to_string()),
+            GuardError::Refused(Refusal::Unavailable) => door::unavailable("guard-unavailable"),
+            GuardError::Refused(refusal) => refusal.decision_refusal().into(),
+            GuardError::Unsupported(_) => door::unavailable("guard-unsupported"),
+            _ => door::unavailable("guard-failed"),
         }
     }
 }

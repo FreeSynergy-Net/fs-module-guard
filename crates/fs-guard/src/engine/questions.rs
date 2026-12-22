@@ -6,6 +6,7 @@
 
 use std::sync::PoisonError;
 
+use fs_module_message_contract::GuardProfile;
 use fs_objects::ObjectId;
 
 use super::core::{GuardEngine, Retries};
@@ -100,7 +101,10 @@ impl GuardEngine {
         };
         let detail = arguments.detail();
         let shown = self.shown_call(look, &call, &detail).await;
-        let placing = port.place_question(input.turn, profile, shown);
+        let Some(guard_profile) = GuardProfile::parse(profile) else {
+            return Verdict::Refuse(Refusal::NoWayToAsk);
+        };
+        let placing = port.place_question(input.turn, &guard_profile, shown);
         let placed = tokio::time::timeout(self.config.store_wait, placing).await;
         let Ok(Ok(placed)) = placed else {
             return Verdict::Refuse(Refusal::NoWayToAsk);

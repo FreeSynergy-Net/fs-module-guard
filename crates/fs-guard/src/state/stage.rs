@@ -4,7 +4,7 @@
 //! settled and refused: it can be neither answered nor used. The options are built here every time,
 //! from the risk, and never read back from anywhere.
 
-use fs_messages_core::{
+use fs_module_message_contract::{
     ToolCall, ToolCallChoice, ToolCallKind, ToolCallOption, ToolCallOutcome, ToolCallRisk,
     ToolCallState,
 };

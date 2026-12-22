@@ -5,13 +5,13 @@
 //! needs a device signature of a person. Neither is reachable from `Messenger` or `Provider`.
 
 use async_trait::async_trait;
-use fs_interfaces::provider::Unsupported;
+use fs_kernel_interfaces::provider::Unsupported;
 
 use crate::arguments::Arguments;
 use crate::error::{GuardError, Refusal};
 use crate::model::{AiGrant, Caller, GuardProof, GuardState, StopReport, Verdict};
 use crate::sensitivity::ObjectRef;
-use fs_messages_core::ToolCallOutcome;
+use fs_module_message_contract::ToolCallOutcome;
 
 /// Entry for anyone who wants to act. There is no way to hand it a risk.
 #[async_trait]
