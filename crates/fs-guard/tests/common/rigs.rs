@@ -158,8 +158,16 @@ pub fn engine_over(
     dir: &std::path::Path,
     clock: Arc<TestClock>,
 ) -> (Arc<GuardEngine>, LocalEnrolment) {
+    engine_over_config(faulty, config_in(dir), clock)
+}
+
+pub fn engine_over_config(
+    faulty: Arc<Faulty>,
+    config: GuardConfig,
+    clock: Arc<TestClock>,
+) -> (Arc<GuardEngine>, LocalEnrolment) {
     GuardEngine::open_with(
-        config_in(dir),
+        config,
         faulty,
         Arc::new(Ed25519Verifier),
         Arc::new(OwnerOnly),
@@ -170,12 +178,20 @@ pub fn engine_over(
 
 impl Rig {
     pub async fn open() -> Self {
+        Self::open_tuned(|_| {}).await
+    }
+
+    /// The same program with its waits changed by `tune`: a test that needs time to pass against a wait
+    /// scales the wait up, so a slow runner cannot eat the margin (the margin is a share of the wait).
+    pub async fn open_tuned(tune: impl FnOnce(&mut GuardConfig)) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let store = turso(dir.path().join("guard.db")).await;
         let world = MessageWorld::default();
         let faulty = Faulty::over(store.clone());
         let clock = Arc::new(TestClock::default());
-        let (engine, enrolment) = engine_over(faulty.clone(), dir.path(), clock.clone());
+        let mut config = config_in(dir.path());
+        tune(&mut config);
+        let (engine, enrolment) = engine_over_config(faulty.clone(), config, clock.clone());
         engine.attach(&world).unwrap();
         let owner = Device::new(OWNER, 1);
         enrolment.enrol_owner(&owner.public()).await.unwrap();
