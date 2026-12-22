@@ -8,7 +8,6 @@ use common::AI;
 use common::program::{Fixed, object};
 use common::rigs::Rig;
 use fs_guard::{Arguments, Caller, Gate, Guard, Method, Refusal, Sensitivity, Verdict};
-use fs_messages_core::{MessageAction, Messenger as _};
 
 #[tokio::test]
 async fn a_stop_during_the_log_of_a_class_allow_is_not_answered_with_allow() {
@@ -43,10 +42,7 @@ async fn a_stop_during_the_log_of_a_used_approval_is_not_answered_with_allow() {
     let d = r
         .owner
         .decide(&r.identity, q.message, &q.call, "allow-once");
-    r.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    r.world.decide(q.conversation, q.message, d).await.unwrap();
     r.faulty.hold_append.store(true, Ordering::SeqCst);
     let engine = r.engine.clone();
     let checking =

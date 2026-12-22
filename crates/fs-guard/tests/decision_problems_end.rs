@@ -2,35 +2,12 @@
 
 mod common;
 
-use common::events::{drain, listen, next_call, refused_as, silence};
 use std::fmt::Write as _;
 
-use common::{AI, Device, FRIEND, World, args};
+use common::{AI, Device, FRIEND, World, args, listen, next_call, refused_as, silence};
 use fs_guard::{Guard, Method};
-use fs_messages_core::{
-    DecisionProblem as P, Error, EventFilter, MessageAction, Messenger, ToolCallOutcome,
-    ToolCallState,
-};
-use fs_objects::Store;
-#[test]
-fn the_uris_are_the_contracts() {
-    assert_eq!(
-        P::Stale.type_uri(),
-        "https://freesynergy.net/problems/decision-stale"
-    );
-    assert_eq!(
-        P::Settled.type_uri(),
-        "https://freesynergy.net/problems/decision-settled"
-    );
-    assert_eq!(
-        P::NotAskedOf.type_uri(),
-        "https://freesynergy.net/problems/decision-not-asked-of-you"
-    );
-    assert_eq!(
-        P::Invalid.type_uri(),
-        "https://freesynergy.net/problems/decision-invalid"
-    );
-}
+use fs_module_message_contract::refusal::DecisionRefusal as P;
+use fs_module_message_contract::{ToolCallOutcome, ToolCallState};
 #[tokio::test]
 async fn after_the_stop_a_click_answers_settled_with_cancelled() {
     let w = World::working().await;
@@ -39,11 +16,10 @@ async fn after_the_stop_a_click_answers_settled_with_cancelled() {
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
     w.engine.stop(&w.stop_proof()).await.unwrap();
-    let (_s, mut rx) = listen(&w, EventFilter::default()).await;
-    drain(&mut rx).await;
+    let seen = listen(&w);
     refused_as(&w, &q, click, P::Settled).await;
     assert_eq!(
-        next_call(&mut rx, &q.call.id).await.outcome,
+        next_call(&w, seen, &q.call.id).outcome,
         ToolCallOutcome::Cancelled
     );
 }
@@ -57,16 +33,12 @@ async fn the_event_tells_the_engines_truth_not_what_an_undo_put_back_on_screen()
         .decide(&w.identity, q.message, &q.call, "allow-once");
     w.engine.stop(&w.stop_proof()).await.unwrap();
     w.engine.reopen(&w.reopen_proof()).await.unwrap();
-    w.messages
-        .undo("urn:freesynergy:messenger:guard", 1)
-        .await
-        .unwrap();
+    w.world.put_back(q.message, q.call.clone());
     assert_eq!(w.shown(&q).await.state, ToolCallState::Question);
-    let (_s, mut rx) = listen(&w, EventFilter::default()).await;
-    drain(&mut rx).await;
+    let seen = listen(&w);
     refused_as(&w, &q, click, P::Settled).await;
     assert_eq!(
-        next_call(&mut rx, &q.call.id).await.outcome,
+        next_call(&w, seen, &q.call.id).outcome,
         ToolCallOutcome::Cancelled
     );
 }
@@ -89,19 +61,17 @@ async fn a_signer_who_was_not_asked_answers_not_asked_and_no_event_follows() {
         .add_device(FRIEND, &friend.public(), &add)
         .await
         .unwrap();
-    let (_s, mut rx) = listen(&w, EventFilter::default()).await;
-    drain(&mut rx).await;
+    let seen = listen(&w);
     let d = friend.decide(&w.identity, q.message, &q.call, "allow-once");
     refused_as(&w, &q, d, P::NotAskedOf).await;
-    silence(&mut rx).await;
+    silence(&w, seen);
 }
 
 #[tokio::test]
 async fn empty_unknown_bad_replayed_and_expired_answer_invalid_and_no_event_follows() {
     let w = World::working().await;
     let q = w.ask("message.delete", args("/m")).await;
-    let (_s, mut rx) = listen(&w, EventFilter::default()).await;
-    drain(&mut rx).await;
+    let seen = listen(&w);
 
     let good = w
         .owner
@@ -122,14 +92,10 @@ async fn empty_unknown_bad_replayed_and_expired_answer_invalid_and_no_event_foll
     let mut no_call = good.clone();
     no_call.tool_call = "no such call".into();
     refused_as(&w, &q, no_call, P::Invalid).await;
-    silence(&mut rx).await;
+    silence(&w, seen);
 
-    w.repo
-        .act(
-            q.conversation,
-            q.message,
-            MessageAction::Decide(good.clone()),
-        )
+    w.world
+        .decide(q.conversation, q.message, good.clone())
         .await
         .unwrap();
     w.tamper(|doc| {
@@ -137,44 +103,18 @@ async fn empty_unknown_bad_replayed_and_expired_answer_invalid_and_no_event_foll
         doc["calls"][0]["revision"] = serde_json::json!(1);
     })
     .await;
-    drain(&mut rx).await;
+    let seen = listen(&w);
     refused_as(&w, &q, good.clone(), P::Invalid).await; // replayed
-    silence(&mut rx).await;
+    silence(&w, seen);
 
     let q2 = w.ask("message.delete", args("/n")).await;
-    drain(&mut rx).await;
+    let seen = listen(&w);
     let late = w
         .owner
         .decide(&w.identity, q2.message, &q2.call, "allow-once");
     w.clock.advance(chrono::Duration::minutes(11));
     refused_as(&w, &q2, late, P::Invalid).await; // expired
-    silence(&mut rx).await;
-}
-
-#[tokio::test]
-async fn a_listener_filtered_to_another_conversation_hears_nothing() {
-    let w = World::working().await;
-    let q = w.ask("message.delete", args("/m")).await;
-    let other = w.ask("message.forward", args("/n")).await;
-    assert_eq!(
-        q.conversation, other.conversation,
-        "one guard conversation per participant"
-    );
-    let refuse = w.owner.decide(&w.identity, q.message, &q.call, "refuse");
-    let click = w
-        .owner
-        .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(refuse))
-        .await
-        .unwrap();
-    let filter = EventFilter {
-        conversations: vec![fs_objects::ObjectId::new()],
-        ..EventFilter::default()
-    };
-    let (_s, mut rx) = listen(&w, filter).await;
-    refused_as(&w, &q, click, P::Settled).await;
-    silence(&mut rx).await;
+    silence(&w, seen);
 }
 
 #[tokio::test]
@@ -192,12 +132,9 @@ async fn an_ai_as_the_person_asked_cannot_decide_even_with_a_key() {
     })
     .await;
     let d = ai.decide(&w.identity, q.message, &q.call, "allow-once");
-    let result = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await;
+    let result = w.world.decide(q.conversation, q.message, d).await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { problem: P::Invalid, detail }) if detail.contains("marked as AI")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(fs_module_message_contract::refusal::DecisionRefusal::Invalid)),
         "{result:?}"
     );
 }

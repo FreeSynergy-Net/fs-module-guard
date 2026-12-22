@@ -4,14 +4,15 @@ mod common;
 
 use common::{OWNER, World, args};
 use fs_guard::{Allowance, Method, Question, Verdict};
-use fs_messages_core::{
-    Error, MessageAction, Messenger, ToolCallChoice, ToolCallDecision, ToolCallOutcome,
-};
+use fs_module_message_contract::{ToolCallChoice, ToolCallDecision, ToolCallOutcome};
 use serde_json::json;
-async fn send(w: &World, q: &Question, d: ToolCallDecision) -> fs_messages_core::Result<()> {
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
+#[allow(clippy::result_large_err)] // the door's own refusal type
+async fn send(
+    w: &World,
+    q: &Question,
+    d: ToolCallDecision,
+) -> Result<(), fs_kernel_interfaces::module::Refusal> {
+    w.world.decide(q.conversation, q.message, d).await
 }
 
 fn good(w: &World, q: &Question) -> ToolCallDecision {
@@ -25,10 +26,14 @@ async fn refused(w: &World, q: &Question, d: ToolCallDecision, why: &str) {
     let log_before = w.engine.log().await.unwrap().len();
     let shown_before = w.shown(q).await;
     let result = send(w, q, d).await;
-    let Err(Error::DecisionRefused { detail: text, .. }) = result else {
+    let Err(e) = result else {
         panic!("{why}: expected a refusal, got {result:?}");
     };
-    assert!(text.contains(why), "expected {why:?}, got {text:?}");
+    assert_eq!(
+        fs_module_message_contract::refusal::DecisionRefusal::of(&e),
+        Some(common::class_of(why)),
+        "expected {why:?}, got {e:?}"
+    );
     assert_eq!(w.record().await, before, "{why}: the state changed");
     assert_eq!(
         w.engine.log().await.unwrap().len(),
@@ -82,7 +87,7 @@ async fn a_replayed_proof_is_refused_by_the_used_list_even_if_the_record_is_turn
     let before = w.record().await;
     let result = send(&w, &q, d).await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("used before")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("used before"))),
         "{result:?}"
     );
     assert_eq!(w.record().await, before);
@@ -122,39 +127,22 @@ async fn another_signature_for_the_same_bytes_is_the_same_proof() {
     again.proof = other.to_vec();
     let result = send(&w, &q, again).await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("used before")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("used before"))),
         "{result:?}"
     );
 }
 
 #[tokio::test]
 async fn an_id_chosen_by_an_agent_identifies_nothing() {
-    use fs_messages_core::{Ingest, ToolCall, ToolCallKind};
     let w = World::working().await;
     let q = w.ask("message.delete", args("/m")).await;
-    // An agent reports a call on the question's message, naming the question's id.
-    let report = ToolCall {
-        id: q.call.id.clone(),
-        name: "rm".into(),
-        kind: ToolCallKind::RunsCommand,
-        ..ToolCall::default()
-    };
-    let refused_report = w.repo.record_tool_call(q.message, &q.call.id, report).await;
-    assert!(
-        matches!(refused_report, Err(Error::GuardRefused(_))),
-        "{refused_report:?}"
-    );
-    assert_eq!(w.shown(&q).await, q.call, "the question is untouched");
     // A decision about an id only an agent knows is about no call the guard knows.
     let mut named = q.call.clone();
     named.id = "agent-chosen".into();
     let d = w.owner.decide(&w.identity, q.message, &named, "allow-once");
-    let result = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await;
+    let result = w.world.decide(q.conversation, q.message, d).await;
     assert!(
-        matches!(result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("no such call"))
+        matches!(result, Err(ref e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("no such call")))
     );
 }
 

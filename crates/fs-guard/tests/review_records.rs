@@ -7,26 +7,11 @@ use std::sync::atomic::Ordering;
 
 use async_trait::async_trait;
 use common::rigs::Rig;
-use common::{AI, World, args};
+use common::{AI, Cannot, Turns, World, args};
 use fs_guard::{
     Allowance, Arguments, Caller, CapabilityRule, Gate, Guard, Verdict, capability_rule,
 };
-use fs_messages_core::{
-    AccountSetup, Encryption, ExternalId, FetchBatch, Ingest, Kind, MessageAction, Messenger,
-    Provider, ProviderCursor, RawMessage, SenderKind, ToolCallOutcome, ToolCallRisk,
-};
-fn from_ai(id: &str) -> RawMessage {
-    let mut raw = RawMessage::new(
-        ExternalId::new("uid", id),
-        ExternalId::new("thread", "t"),
-        Kind::Chat,
-        AI,
-        "hello",
-    );
-    raw.encryption = Encryption::Mls;
-    raw
-}
-
+use fs_module_message_contract::{SenderKind, ToolCallOutcome, ToolCallRisk};
 #[tokio::test]
 async fn the_log_shows_the_use_of_an_approval_and_a_release_and_the_end_of_a_call() {
     let w = World::working().await;
@@ -34,10 +19,7 @@ async fn the_log_shows_the_use_of_an_approval_and_a_release_and_the_end_of_a_cal
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     assert!(matches!(
         w.check("message.delete", args("/m")).await,
         Verdict::Allow(Allowance::Once { .. })
@@ -117,10 +99,7 @@ async fn revoke_cancels_what_is_open_also_an_approval() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     let proof = w
         .owner
         .proof(&w.identity, fs_guard::Method::Revoke, &[AI.as_bytes(), b""]);
@@ -141,39 +120,15 @@ async fn a_stop_clears_what_the_retry_limit_tracks() {
     assert_eq!(w.engine.tracked_retries(), 0);
 }
 
-struct OneMessage;
-
-#[async_trait]
-impl Provider for OneMessage {
-    async fn fetch(&self, _since: Option<&ProviderCursor>) -> fs_messages_core::Result<FetchBatch> {
-        Ok(FetchBatch {
-            messages: vec![from_ai("m1")],
-            next: Some(ProviderCursor("after-m1".into())),
-            more: false,
-        })
-    }
-}
-
 #[tokio::test]
 async fn a_guard_store_that_does_not_answer_reads_as_unknown_and_stalls_nothing() {
     let r = Rig::open().await;
-    let account = r
-        .repo
-        .add_account(AccountSetup {
-            address: "ai@local".into(),
-            kind: "matrix".into(),
-            secret: String::new(),
-        })
-        .await
-        .unwrap();
-    r.repo.register_provider(account.id, Arc::new(OneMessage));
+    let account = r.world.add_account("ai@local");
     r.faulty.hang_loads.store(true, Ordering::SeqCst);
-    let report = r.repo.sync(account.id).await.unwrap();
-    assert_eq!(report.stored, 1, "the message is not lost");
-    let conv = r.repo.conversations(None, false, None).await.unwrap().items[0].id;
-    let shown = r.repo.messages(conv, None).await.unwrap().items;
+    let (conv, note) = r.world.deliver(&account, AI, vec![]).await;
+    let shown = r.world.message(conv, note).await.unwrap();
     assert_eq!(
-        shown[0].sender_kind,
+        shown.sender_kind,
         SenderKind::Unknown,
         "no answer in time reads as unknown, never as a person"
     );
@@ -185,33 +140,19 @@ async fn conversation_stop_asks_the_provider_even_if_settling_fails() {
     use tokio::sync::Notify;
     struct Counts(Arc<Notify>);
     #[async_trait]
-    impl Provider for Counts {
-        async fn stop_turns(
-            &self,
-            _: &fs_messages_core::TurnScope,
-        ) -> fs_messages_core::Result<()> {
+    impl Turns for Counts {
+        async fn end(&self) -> Result<(), Cannot> {
             self.0.notify_one();
             Ok(())
         }
     }
     // The state's write fails: its record cannot be settled, and the provider is still asked.
     let r = Rig::open().await;
-    let account = r
-        .repo
-        .add_account(AccountSetup {
-            address: "a@x".into(),
-            kind: "mail".into(),
-            secret: String::new(),
-        })
-        .await
-        .unwrap();
+    let account = r.world.add_account("a@x");
     let asked = Arc::new(Notify::new());
-    r.repo
+    r.world
         .register_provider(account.id, Arc::new(Counts(asked.clone())));
-    let mut raw = from_ai("c1");
-    raw.sender = "x@y".into();
-    r.repo.ingest(account.id, raw).await.unwrap();
-    let conv = r.repo.conversations(None, false, None).await.unwrap().items[0].id;
+    let (conv, _) = r.world.deliver(&account, "x@y", vec![]).await;
     let input = Arguments::none();
     assert!(matches!(
         r.engine
@@ -220,7 +161,7 @@ async fn conversation_stop_asks_the_provider_even_if_settling_fails() {
         Verdict::Ask(_)
     ));
     r.faulty.fail_writes.store(true, Ordering::SeqCst);
-    assert!(r.repo.stop(conv).await.is_err());
+    assert!(r.world.stop(conv).await.is_err());
     tokio::time::timeout(Duration::from_secs(1), asked.notified())
         .await
         .expect("asked");

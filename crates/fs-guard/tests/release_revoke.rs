@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, PROGRAM, World, args};
 use fs_guard::{AiGrant, Guard, GuardError, Method, Refusal, Verdict};
-use fs_messages_core::ToolCallRisk as R;
+use fs_module_message_contract::ToolCallRisk as R;
 
 const DENIED: Verdict = Verdict::Refuse(Refusal::NotReleased);
 
@@ -130,11 +130,11 @@ async fn a_program_revoke_cancels_only_that_programs_open_questions() {
     w.engine.revoke_program(AI, PROGRAM, &proof).await.unwrap();
     assert_eq!(
         w.shown(&gone).await.outcome,
-        fs_messages_core::ToolCallOutcome::Cancelled
+        fs_module_message_contract::ToolCallOutcome::Cancelled
     );
     assert_eq!(
         w.shown(&kept).await.outcome,
-        fs_messages_core::ToolCallOutcome::Open
+        fs_module_message_contract::ToolCallOutcome::Open
     );
 }
 

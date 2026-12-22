@@ -1,6 +1,8 @@
 //! The agreements of ADR 0054 in a store: the notice before entry, everybody agrees, later arrivals,
 //! withdrawing, no history from before the entry, a foreign room only warns, and it all survives a restart.
 
+mod common;
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
@@ -29,7 +31,14 @@ async fn book(store: Arc<TursoStore>, at: i64) -> (ConsentBook, Arc<Manual>) {
 }
 
 async fn store() -> Arc<TursoStore> {
-    Arc::new(TursoStore::open_in_memory().await.unwrap())
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("book.db");
+    std::mem::forget(dir);
+    Arc::new(
+        TursoStore::open_with(path, common::encrypted())
+            .await
+            .unwrap(),
+    )
 }
 
 #[tokio::test]

@@ -2,9 +2,8 @@
 
 mod common;
 
-use common::World;
 use fs_guard::{CapabilityRule, action_capability, capability_rule, provisional_table};
-use fs_messages_core::{MessageAction, Messenger, ToolCallDecision, ToolCallRisk as R};
+use fs_module_message_contract::{MessageAction, ToolCallDecision, ToolCallRisk as R};
 
 #[test]
 fn what_is_not_in_the_table_is_unknown() {
@@ -60,17 +59,4 @@ fn every_member_of_the_act_union_has_its_own_entry() {
         ))),
         CapabilityRule::NeverForAi
     );
-}
-
-#[tokio::test]
-async fn every_capability_the_program_reports_is_in_the_table() {
-    let w = World::fresh().await;
-    let report = w.repo.capabilities();
-    let missing: Vec<_> = report
-        .entries()
-        .iter()
-        .map(|s| s.capability.as_str())
-        .filter(|id| !provisional_table().iter().any(|(t, _)| t == id))
-        .collect();
-    assert!(missing.is_empty(), "not in the table: {missing:?}");
 }

@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, FRIEND, OTHER_AI, OWNER, World, args};
 use fs_guard::{AiGrant, Gate, Guard, GuardError, GuardMode, Method, Refusal, Verdict};
-use fs_messages_core::{Ingested, Messenger, SenderKind, ToolCallRisk};
+use fs_module_message_contract::{SenderKind, ToolCallRisk};
 
 #[tokio::test]
 async fn a_fresh_program_is_stopped_and_stays_so_after_the_first_key() {
@@ -109,59 +109,29 @@ async fn invite_and_release_are_refused_while_stopped() {
 #[tokio::test]
 async fn over_another_transport_the_uninvited_is_stored_and_marked_as_not_known() {
     let w = World::open().await;
-    let mail = w.account("me@example.org", "mail").await;
-    let Ingested::Stored(stranger) = w.deliver(mail.id, "m1", "bot@example.org").await.unwrap()
-    else {
-        panic!()
-    };
-    let conv = w.repo.conversations(None, false, None).await.unwrap().items[0].id;
+    let mail = w.account("me@example.org");
+    let (conv, stranger) = w.deliver(&mail, "bot@example.org").await;
     assert_eq!(
-        w.repo
-            .message(conv, stranger)
-            .await
-            .unwrap()
-            .summary
-            .sender_kind,
+        w.world.message(conv, stranger).await.unwrap().sender_kind,
         SenderKind::Unknown,
         "stored, and never marked as a person"
     );
     w.invite(AI).await;
-    let Ingested::Stored(invited) = w.deliver(mail.id, "m2", AI).await.unwrap() else {
-        panic!()
-    };
+    let (conv, invited) = w.deliver(&mail, AI).await;
     assert_eq!(
-        w.repo
-            .message(conv, invited)
-            .await
-            .unwrap()
-            .summary
-            .sender_kind,
+        w.world.message(conv, invited).await.unwrap().sender_kind,
         SenderKind::Ai
     );
     // A stored message is no action, and mail is not lost: stopped, it still arrives, marked.
     w.engine.stop(&w.stop_proof()).await.unwrap();
-    let Ingested::Stored(late) = w.deliver(mail.id, "m4", AI).await.unwrap() else {
-        panic!()
-    };
+    let (conv, late) = w.deliver(&mail, AI).await;
     assert_eq!(
-        w.repo
-            .message(conv, late)
-            .await
-            .unwrap()
-            .summary
-            .sender_kind,
+        w.world.message(conv, late).await.unwrap().sender_kind,
         SenderKind::Ai
     );
-    let Ingested::Stored(friend) = w.deliver(mail.id, "m3", FRIEND).await.unwrap() else {
-        panic!()
-    };
+    let (conv, friend) = w.deliver(&mail, FRIEND).await;
     assert_eq!(
-        w.repo
-            .message(conv, friend)
-            .await
-            .unwrap()
-            .summary
-            .sender_kind,
+        w.world.message(conv, friend).await.unwrap().sender_kind,
         SenderKind::Unknown
     );
 }

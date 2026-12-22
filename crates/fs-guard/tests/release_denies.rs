@@ -5,7 +5,7 @@ mod common;
 
 use common::{AI, OTHER_AI, World, args};
 use fs_guard::{Allowance, Refusal, Verdict};
-use fs_messages_core::ToolCallRisk as R;
+use fs_module_message_contract::ToolCallRisk as R;
 
 const DENIED: Verdict = Verdict::Refuse(Refusal::NotReleased);
 

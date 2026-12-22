@@ -11,7 +11,6 @@ use chrono::Duration;
 use common::destination::Switch;
 use common::{World, args};
 use fs_guard::Verdict;
-use fs_messages_core::{MessageAction, Messenger as _};
 
 /// Six questions that have expired, one that has not, and the source answering for now.
 async fn six_expired_and_one_live(sw: &std::sync::Arc<Switch>) -> (World, fs_guard::Question) {
@@ -57,10 +56,7 @@ async fn a_hanging_source_holds_the_lock_for_one_wait_and_decide_stays_open() {
         let d = w
             .owner
             .decide(&w.identity, live.message, &live.call, "allow-once");
-        let result = w
-            .repo
-            .act(live.conversation, live.message, MessageAction::Decide(d))
-            .await;
+        let result = w.world.decide(live.conversation, live.message, d).await;
         (result, started.elapsed())
     };
     let ((verdict, checked), (decided, decided_at)) = tokio::join!(checking, deciding);

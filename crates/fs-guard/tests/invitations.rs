@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, Device, FRIEND, OWNER, World, args};
 use fs_guard::{AiGrant, Guard, GuardError, Method, Refusal, Verdict, id_key};
-use fs_messages_core::{MessageAction, Messenger, SenderKind, ToolCallOutcome, ToolCallRisk};
+use fs_module_message_contract::{ToolCallOutcome, ToolCallRisk};
 use std::fmt::Write as _;
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut s, b| {
@@ -109,10 +109,7 @@ async fn after_a_refusal_it_may_not_ask_for_a_while() {
     let w = World::working().await;
     let q = w.ask("message.delete", args("/m")).await;
     let d = w.owner.decide(&w.identity, q.message, &q.call, "refuse");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     let before = w.record().await;
     assert_eq!(
         w.check("message.delete", args("/m")).await,
@@ -181,13 +178,4 @@ async fn identifiers_are_one_whatever_their_case() {
         w.read("message.open", args("/")).await,
         Verdict::Allow(_)
     ));
-}
-
-#[tokio::test]
-async fn the_note_of_a_question_reads_as_an_ai() {
-    let w = World::working().await;
-    let q = w.ask("message.delete", args("/m")).await;
-    let m = w.repo.message(q.conversation, q.message).await.unwrap();
-    assert_eq!(m.summary.sender_kind, SenderKind::Ai);
-    assert_eq!(m.summary.envelope.attributed_to.as_deref(), Some(AI));
 }

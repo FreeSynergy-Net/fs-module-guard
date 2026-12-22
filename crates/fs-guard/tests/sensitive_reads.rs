@@ -13,9 +13,7 @@ use fs_guard::{
     Allowance, Arguments, Caller, Gate, Guard, NoMarks, Refusal, Sensitivity, SensitivityLookup,
     Verdict,
 };
-use fs_messages_core::{
-    Error, MessageAction, Messenger, ToolCallChoice, ToolCallOutcome, ToolCallRisk as R,
-};
+use fs_module_message_contract::{ToolCallChoice, ToolCallOutcome, ToolCallRisk as R};
 use serde_json::json;
 
 async fn read(w: &World, input: serde_json::Value) -> Verdict {
@@ -65,10 +63,7 @@ async fn marked_asks_every_time_also_with_the_class_released() {
         let d = w
             .owner
             .decide(&w.identity, q.message, &q.call, "allow-once");
-        w.repo
-            .act(q.conversation, q.message, MessageAction::Decide(d))
-            .await
-            .unwrap();
+        w.world.decide(q.conversation, q.message, d).await.unwrap();
         let used = read(&w, json!({"id": "1"})).await;
         assert!(
             matches!(used, Verdict::Allow(Allowance::Once { .. })),
@@ -93,12 +88,9 @@ async fn nobody_can_release_it_by_answering_allow_class() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-class");
-    let refused = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await;
+    let refused = w.world.decide(q.conversation, q.message, d).await;
     assert!(
-        matches!(refused, Err(Error::DecisionRefused { .. })),
+        matches!(refused, Err(ref e) if fs_module_message_contract::refusal::DecisionRefusal::of(e).is_some()),
         "{refused:?}"
     );
 }
@@ -165,12 +157,9 @@ async fn no_answer_from_the_person_never_becomes_access() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    let late = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await;
+    let late = w.world.decide(q.conversation, q.message, d).await;
     assert!(
-        matches!(late, Err(Error::DecisionRefused { .. })),
+        matches!(late, Err(ref e) if fs_module_message_contract::refusal::DecisionRefusal::of(e).is_some()),
         "{late:?}"
     );
     // The read asks again; it is never allowed by the time that passed.
@@ -186,16 +175,13 @@ async fn the_same_answer_twice_is_refused() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d.clone()))
+    w.world
+        .decide(q.conversation, q.message, d.clone())
         .await
         .unwrap();
-    let again = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await;
+    let again = w.world.decide(q.conversation, q.message, d).await;
     assert!(
-        matches!(again, Err(Error::DecisionRefused { .. })),
+        matches!(again, Err(ref e) if fs_module_message_contract::refusal::DecisionRefusal::of(e).is_some()),
         "{again:?}"
     );
 }

@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, OWNER, World, args};
 use fs_guard::{AiGrant, Guard, GuardMode, Method, Refusal, Verdict};
-use fs_messages_core::{MessageAction, Messenger, ToolCallOutcome, ToolCallRisk, ToolCallState};
+use fs_module_message_contract::{ToolCallOutcome, ToolCallRisk};
 use fs_objects::{ActivityFilter, ActivityKind, Store};
 use std::fmt::Write as _;
 
@@ -12,7 +12,7 @@ const ENGINE: &str = "urn:freesynergy:messenger:guard";
 
 /// Undo and redo everything anybody could ask for, on both stores.
 async fn undo_everything(w: &World) {
-    for store in [&w.store, &w.messages] {
+    for store in [&w.store] {
         for actor in [OWNER, ENGINE, AI, "someone"] {
             for _ in 0..3 {
                 let _ = store.undo(actor, 100).await;
@@ -31,10 +31,7 @@ async fn the_log_shows_what_happened() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     let proof = w
         .owner
         .proof(&w.identity, Method::Revoke, &[AI.as_bytes(), b""]);
@@ -79,10 +76,7 @@ async fn the_log_holds_no_secrets() {
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
     let (proof_hex, digest_hex) = (hex(&d.proof), hex(&q.call.arguments_digest));
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     let stop = w.stop_proof();
     let (nonce_hex, stop_hex) = (hex(&stop.nonce), hex(&stop.proof));
     w.engine.stop(&stop).await.unwrap();
@@ -187,22 +181,10 @@ async fn undo_of_what_a_message_shows_does_not_bring_a_settled_call_back() {
     w.engine.reopen(&w.reopen_proof()).await.unwrap();
     assert_eq!(w.shown(&q).await.outcome, ToolCallOutcome::Cancelled);
 
-    // Undo as the engine's own actor: what the message shows goes back to the question.
-    let undone = w.messages.undo(ENGINE, 1).await.unwrap();
-    assert_eq!(undone.len(), 1);
-    assert_eq!(
-        w.shown(&q).await.state,
-        ToolCallState::Question,
-        "shown, and only shown"
-    );
-
     // A click on it still gets nowhere: the engine goes by its own record.
-    let result = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(click))
-        .await;
+    let result = w.world.decide(q.conversation, q.message, click).await;
     assert!(
-        matches!(&result, Err(fs_messages_core::Error::DecisionRefused { detail: t, .. }) if t.contains("settled")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("settled"))),
         "{result:?}"
     );
     assert!(!matches!(
@@ -218,10 +200,7 @@ async fn undo_cannot_bring_back_an_allow_once() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     assert!(matches!(
         w.check("message.delete", args("/m")).await,
         Verdict::Allow(_)

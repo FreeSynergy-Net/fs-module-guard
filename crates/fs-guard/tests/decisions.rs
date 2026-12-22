@@ -4,15 +4,16 @@ mod common;
 
 use common::{Device, FRIEND, OWNER, World, args};
 use fs_guard::{Allowance, Guard, Method, Question, Verdict};
-use fs_messages_core::{
-    Error, MessageAction, Messenger, ToolCallDecision, ToolCallOutcome, ToolCallRisk, ToolCallState,
-};
+use fs_module_message_contract::{ToolCallDecision, ToolCallOutcome, ToolCallRisk, ToolCallState};
 use serde_json::json;
 use std::fmt::Write as _;
-async fn send(w: &World, q: &Question, d: ToolCallDecision) -> fs_messages_core::Result<()> {
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
+#[allow(clippy::result_large_err)] // the door's own refusal type
+async fn send(
+    w: &World,
+    q: &Question,
+    d: ToolCallDecision,
+) -> Result<(), fs_kernel_interfaces::module::Refusal> {
+    w.world.decide(q.conversation, q.message, d).await
 }
 
 fn good(w: &World, q: &Question) -> ToolCallDecision {
@@ -26,10 +27,14 @@ async fn refused(w: &World, q: &Question, d: ToolCallDecision, why: &str) {
     let log_before = w.engine.log().await.unwrap().len();
     let shown_before = w.shown(q).await;
     let result = send(w, q, d).await;
-    let Err(Error::DecisionRefused { detail: text, .. }) = result else {
+    let Err(e) = result else {
         panic!("{why}: expected a refusal, got {result:?}");
     };
-    assert!(text.contains(why), "expected {why:?}, got {text:?}");
+    assert_eq!(
+        fs_module_message_contract::refusal::DecisionRefusal::of(&e),
+        Some(common::class_of(why)),
+        "expected {why:?}, got {e:?}"
+    );
     assert_eq!(w.record().await, before, "{why}: the state changed");
     assert_eq!(
         w.engine.log().await.unwrap().len(),
@@ -245,12 +250,9 @@ async fn a_good_proof_for_another_message_is_refused() {
         .owner
         .decide(&w.identity, q2.message, &q.call, "allow-once");
     let before = w.record().await;
-    let result = w
-        .repo
-        .act(q2.conversation, q2.message, MessageAction::Decide(d))
-        .await;
+    let result = w.world.decide(q2.conversation, q2.message, d).await;
     assert!(
-        matches!(result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("no such call"))
+        matches!(result, Err(ref e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("no such call")))
     );
     assert_eq!(w.record().await, before);
 }

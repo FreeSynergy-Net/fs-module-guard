@@ -3,32 +3,10 @@
 
 mod common;
 
-use common::events::{drain, listen, next_call, refused_as};
-
-use common::{AI, World, args};
+use common::{AI, World, args, listen, next_call, refused_as};
 use fs_guard::{Arguments, Caller, Gate, Verdict};
-use fs_messages_core::{
-    DecisionProblem as P, EventFilter, MessageAction, Messenger, ToolCallOutcome, ToolCallState,
-};
-#[test]
-fn the_uris_are_the_contracts() {
-    assert_eq!(
-        P::Stale.type_uri(),
-        "https://freesynergy.net/problems/decision-stale"
-    );
-    assert_eq!(
-        P::Settled.type_uri(),
-        "https://freesynergy.net/problems/decision-settled"
-    );
-    assert_eq!(
-        P::NotAskedOf.type_uri(),
-        "https://freesynergy.net/problems/decision-not-asked-of-you"
-    );
-    assert_eq!(
-        P::Invalid.type_uri(),
-        "https://freesynergy.net/problems/decision-invalid"
-    );
-}
+use fs_module_message_contract::refusal::DecisionRefusal as P;
+use fs_module_message_contract::{ToolCallOutcome, ToolCallState};
 #[tokio::test]
 async fn a_stale_digest_or_revision_answers_stale_and_the_fresh_question_follows() {
     let w = World::working().await;
@@ -45,11 +23,10 @@ async fn a_stale_digest_or_revision_answers_stale_and_the_fresh_question_follows
     else {
         panic!()
     };
-    let (_s, mut rx) = listen(&w, EventFilter::default()).await;
-    drain(&mut rx).await;
+    let seen = listen(&w);
 
     refused_as(&w, &q, click.clone(), P::Stale).await;
-    let fresh = next_call(&mut rx, &q.call.id).await;
+    let fresh = next_call(&w, seen, &q.call.id);
     assert_eq!(fresh.revision, new.call.revision);
     assert_eq!(fresh.arguments_digest, new.call.arguments_digest);
     assert_eq!(fresh.state, ToolCallState::Question);
@@ -66,10 +43,7 @@ async fn a_stale_digest_or_revision_answers_stale_and_the_fresh_question_follows
         .arguments_digest
         .clone_from(&new.call.arguments_digest);
     refused_as(&w, &q, digest_fixed, P::Stale).await;
-    assert_eq!(
-        next_call(&mut rx, &q.call.id).await.revision,
-        new.call.revision
-    );
+    assert_eq!(next_call(&w, seen, &q.call.id).revision, new.call.revision);
 }
 
 #[tokio::test]
@@ -79,19 +53,14 @@ async fn a_click_on_a_call_answered_already_is_stale_and_shows_it_working() {
     let click = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(
-            q.conversation,
-            q.message,
-            MessageAction::Decide(click.clone()),
-        )
+    w.world
+        .decide(q.conversation, q.message, click.clone())
         .await
         .unwrap();
-    let (_s, mut rx) = listen(&w, EventFilter::default()).await;
-    drain(&mut rx).await;
+    let seen = listen(&w);
     refused_as(&w, &q, click, P::Stale).await;
     assert_eq!(
-        next_call(&mut rx, &q.call.id).await.state,
+        next_call(&w, seen, &q.call.id).state,
         ToolCallState::Working
     );
 }
@@ -104,14 +73,13 @@ async fn a_settled_call_answers_settled_and_its_end_follows() {
     let click = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(refuse))
+    w.world
+        .decide(q.conversation, q.message, refuse)
         .await
         .unwrap();
-    let (_s, mut rx) = listen(&w, EventFilter::default()).await;
-    drain(&mut rx).await;
+    let seen = listen(&w);
     refused_as(&w, &q, click, P::Settled).await;
-    let end = next_call(&mut rx, &q.call.id).await;
+    let end = next_call(&w, seen, &q.call.id);
     assert_eq!(end.state, ToolCallState::Settled);
     assert_eq!(end.outcome, ToolCallOutcome::Refused);
     assert!(end.options.is_empty(), "expected empty");

@@ -10,7 +10,6 @@ use common::{World, args};
 use fs_guard::{
     Guard, GuardEngine, GuardError, GuardMode, GuardRepository, Method, Refusal, STATE_ID, Verdict,
 };
-use fs_messages_core::{MessageAction, Messenger};
 use fs_objects::ObjectId;
 use fs_objects::traits::UnloggedObjects;
 use serde_json::json;
@@ -120,10 +119,7 @@ async fn a_logged_write_on_the_state_is_refused_by_the_store() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     // fs-objects 0.4 refuses a logged write on an id written unlogged, so the state can no longer be
     // given a history by accident; the old way to make the unlogged write fail does not exist any more.
     let id: ObjectId = STATE_ID.parse().unwrap();

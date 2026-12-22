@@ -4,14 +4,13 @@ mod common;
 
 use common::{AI, World, args};
 use fs_guard::{Allowance, Arguments, ArgumentsError, Caller, Gate, Refusal, Verdict};
-use fs_messages_core::{MessageAction, Messenger};
 use serde_json::json;
 #[tokio::test]
 async fn an_allow_once_cannot_be_spent_in_another_conversation() {
     let w = World::working().await;
-    let account = w.account("me@example.org", "mail").await;
-    w.deliver(account.id, "m1", "x@y").await.unwrap();
-    let here = w.repo.conversations(None, false, None).await.unwrap().items[0].id;
+    let account = w.account("me@example.org");
+    w.deliver(&account, "x@y").await;
+    let here = w.world.conversations()[0];
     let input = Arguments::from_value(&args("/m")).unwrap();
     let in_here = Caller::in_conversation(AI, here);
     let Verdict::Ask(q) = w.engine.check(&in_here, "message.delete", &input).await else {
@@ -20,10 +19,7 @@ async fn an_allow_once_cannot_be_spent_in_another_conversation() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
 
     for elsewhere in [
         Caller::new(AI),
@@ -132,7 +128,7 @@ async fn expiry_and_conversation_stop_do_not_refill_without_end() {
     // The window of 16 refills through stop, but the hour does not.
     let mut asked = 16;
     let verdict = loop {
-        w.repo.stop(a.conversation).await.unwrap();
+        w.world.stop(a.conversation).await.unwrap();
         w.pause();
         let mut last = None;
         for n in 0..8 {
@@ -162,18 +158,18 @@ async fn expiry_and_conversation_stop_do_not_refill_without_end() {
 async fn settled_questions_are_pruned_with_their_notes() {
     let w = World::working().await;
     let first = w.ask("message.delete", args("/first")).await;
-    w.repo.stop(first.conversation).await.unwrap();
+    w.world.stop(first.conversation).await.unwrap();
     let mut n = 0;
     for _ in 0..6 {
         for _ in 0..16 {
             w.ask("message.delete", args(&format!("/{n}"))).await;
             n += 1;
         }
-        w.repo.stop(first.conversation).await.unwrap();
+        w.world.stop(first.conversation).await.unwrap();
         w.clock.advance(chrono::Duration::minutes(61));
     }
     w.ask("message.delete", args("/last")).await;
-    let gone = w.repo.message(first.conversation, first.message).await;
+    let gone = w.world.message(first.conversation, first.message).await;
     assert!(gone.is_err(), "the oldest note went");
     let settled = w.record().await.unwrap()["calls"].as_array().unwrap().len();
     assert!(settled <= 64 + 16, "{settled}");

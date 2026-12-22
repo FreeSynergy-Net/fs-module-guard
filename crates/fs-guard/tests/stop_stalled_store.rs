@@ -2,48 +2,26 @@
 
 mod common;
 
-use fs_messages_core::Messenger as _;
-
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use common::rigs::Rig;
 use fs_guard::{Guard, Method, Refusal, Verdict};
-use fs_messages_core::{Ingest, SenderKind};
+use fs_module_message_contract::SenderKind;
 #[tokio::test]
 async fn a_stalled_guard_store_does_not_stall_messenger_writes() {
     let r = Rig::open().await;
-    let mail = r
-        .repo
-        .add_account(fs_messages_core::AccountSetup {
-            address: "me@x".into(),
-            kind: "mail".into(),
-            secret: String::new(),
-        })
-        .await
-        .unwrap();
+    let mail = r.world.add_account("me@x");
     r.faulty.hang_loads.store(true, Ordering::SeqCst);
-    let mut raw = fs_messages_core::RawMessage::new(
-        fs_messages_core::ExternalId::new("uid", "1"),
-        fs_messages_core::ExternalId::new("thread", "1"),
-        fs_messages_core::Kind::Chat,
-        common::AI,
-        "hello",
-    );
-    raw.encryption = fs_messages_core::Encryption::Mls;
     let started = Instant::now();
-    let stored = r.repo.ingest(mail.id, raw).await.unwrap();
+    let (conv, id) = r.world.deliver(&mail, common::AI, vec![]).await;
     assert!(
         started.elapsed() < Duration::from_secs(1),
         "{:?}",
         started.elapsed()
     );
-    let fs_messages_core::Ingested::Stored(id) = stored else {
-        panic!()
-    };
-    let conv = r.repo.conversations(None, false, None).await.unwrap().items[0].id;
     assert_eq!(
-        r.repo.message(conv, id).await.unwrap().summary.sender_kind,
+        r.world.message(conv, id).await.unwrap().sender_kind,
         SenderKind::Unknown,
         "no answer reads as not known"
     );
@@ -53,15 +31,7 @@ async fn a_stalled_guard_store_does_not_stall_messenger_writes() {
 async fn sender_lookup_needs_no_lock_of_the_engine_so_nothing_deadlocks() {
     // An operation of the engine holds its lock at a read that waits, and a message comes in.
     let r = Rig::open().await;
-    let mail = r
-        .repo
-        .add_account(fs_messages_core::AccountSetup {
-            address: "me@x".into(),
-            kind: "mail".into(),
-            secret: String::new(),
-        })
-        .await
-        .unwrap();
+    let mail = r.world.add_account("me@x");
     r.faulty.hold_load.store(true, Ordering::SeqCst);
     let engine = r.engine.clone();
     // A read that names an unmarked object takes the class path; `check` would ask, and put a
@@ -71,26 +41,16 @@ async fn sender_lookup_needs_no_lock_of_the_engine_so_nothing_deadlocks() {
             .await
     });
     r.faulty.entered.notified().await;
-    let mut raw = fs_messages_core::RawMessage::new(
-        fs_messages_core::ExternalId::new("uid", "2"),
-        fs_messages_core::ExternalId::new("thread", "2"),
-        fs_messages_core::Kind::Chat,
-        common::AI,
-        "hello",
-    );
-    raw.encryption = fs_messages_core::Encryption::Mls;
-    let stored = tokio::time::timeout(Duration::from_secs(1), r.repo.ingest(mail.id, raw))
-        .await
-        .expect("no deadlock")
-        .unwrap();
+    let (conv, id) = tokio::time::timeout(
+        Duration::from_secs(1),
+        r.world.deliver(&mail, common::AI, vec![]),
+    )
+    .await
+    .expect("no deadlock");
     r.faulty.go.notify_one();
     holding.await.unwrap();
-    let fs_messages_core::Ingested::Stored(id) = stored else {
-        panic!()
-    };
-    let conv = r.repo.conversations(None, false, None).await.unwrap().items[0].id;
     assert_eq!(
-        r.repo.message(conv, id).await.unwrap().summary.sender_kind,
+        r.world.message(conv, id).await.unwrap().sender_kind,
         SenderKind::Ai
     );
 }
@@ -117,7 +77,6 @@ async fn the_last_look_before_a_class_allow() {
 #[tokio::test]
 async fn the_last_look_before_an_approval_is_used() {
     use fs_guard::{Arguments, Caller, Gate};
-    use fs_messages_core::MessageAction;
     let r = Rig::open().await;
     let input = Arguments::from_text(r#"{"path":"/m"}"#).unwrap();
     let caller = Caller::new(common::AI);
@@ -127,10 +86,7 @@ async fn the_last_look_before_an_approval_is_used() {
     let d = r
         .owner
         .decide(&r.identity, q.message, &q.call, "allow-once");
-    r.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    r.world.decide(q.conversation, q.message, d).await.unwrap();
     r.faulty.hold_load.store(true, Ordering::SeqCst);
     let (engine, moved) = (r.engine.clone(), input.clone());
     let checking =

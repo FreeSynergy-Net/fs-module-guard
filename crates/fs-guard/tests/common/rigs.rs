@@ -10,7 +10,9 @@ use fs_guard::{
     GuardLogEntry, GuardRepository, LocalEnrolment, Method, OwnerOnly, TursoGuardRepository,
     Verdict,
 };
-use fs_messages_core::{MessengerConfig, MessengerRepo, ToolCallRisk};
+use fs_module_message_contract::ToolCallRisk;
+
+use super::world::MessageWorld;
 use fs_objects::TursoStore;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -134,12 +136,12 @@ pub async fn eventually(what: &str, mut holds: impl AsyncFnMut() -> bool) {
     panic!("never: {what}");
 }
 
-/// A program on a faulty guard store and a real messenger, open, `AI` invited with `readsOnly`.
+/// A program on a faulty guard store and the message world, open, `AI` invited with `readsOnly`.
 pub struct Rig {
     pub dir: TempDir,
     pub store: Arc<TursoStore>,
     pub faulty: Arc<Faulty>,
-    pub repo: MessengerRepo,
+    pub world: MessageWorld,
     pub engine: Arc<GuardEngine>,
     pub enrolment: LocalEnrolment,
     pub clock: Arc<TestClock>,
@@ -170,14 +172,11 @@ impl Rig {
     pub async fn open() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let store = turso(dir.path().join("guard.db")).await;
-        let messages = turso(dir.path().join("messages.db")).await;
-        let repo = MessengerRepo::open_turso(messages, MessengerConfig::new(OWNER))
-            .await
-            .unwrap();
+        let world = MessageWorld::default();
         let faulty = Faulty::over(store.clone());
         let clock = Arc::new(TestClock::default());
         let (engine, enrolment) = engine_over(faulty.clone(), dir.path(), clock.clone());
-        engine.attach(&repo).unwrap();
+        engine.attach(&world).unwrap();
         let owner = Device::new(OWNER, 1);
         enrolment.enrol_owner(&owner.public()).await.unwrap();
         let identity = engine.engine_identity().await.unwrap();
@@ -202,7 +201,7 @@ impl Rig {
             dir,
             store,
             faulty,
-            repo,
+            world,
             engine,
             enrolment,
             clock,

@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, World, args};
 use fs_guard::{Allowance, Arguments, Caller, Gate, Guard, Verdict, arguments_digest};
-use fs_messages_core::{MessageAction, Messenger, ToolCallRisk};
+use fs_module_message_contract::ToolCallRisk;
 use serde_json::json;
 #[tokio::test]
 async fn without_arguments_the_digest_is_still_there_risk_unknown_and_allow_once_only() {
@@ -31,12 +31,7 @@ async fn without_arguments_the_digest_is_still_there_risk_unknown_and_allow_once
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-class");
-    assert!(
-        w.repo
-            .act(q.conversation, q.message, MessageAction::Decide(d))
-            .await
-            .is_err()
-    );
+    assert!(w.world.decide(q.conversation, q.message, d).await.is_err());
     assert_eq!(w.engine.state().await.grants.len(), 1, "nothing was added");
 }
 
@@ -54,10 +49,7 @@ async fn later_input_changes_the_digest_so_a_release_lapses() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     // The input arrives after the approval: not what the person approved.
     let input = Arguments::from_value(&args("/etc/passwd")).unwrap();
     assert!(matches!(

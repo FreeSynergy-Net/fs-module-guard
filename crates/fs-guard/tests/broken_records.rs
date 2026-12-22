@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, OWNER, World, args};
 use fs_guard::{Guard, GuardMode, Refusal, Verdict};
-use fs_messages_core::ToolCallRisk;
+use fs_module_message_contract::ToolCallRisk;
 use serde_json::{Value, json};
 
 type Breaks = Box<dyn Fn(&mut Value)>;
@@ -101,13 +101,14 @@ async fn a_program_started_with_another_owner_reads_the_state_as_damage() {
     let World {
         dir,
         store,
-        repo,
+        world,
         engine,
         enrolment,
         clock,
         ..
     } = w;
-    drop((repo, engine, enrolment));
+    world.detach_guard();
+    drop((world, engine, enrolment));
     let path = dir.path().to_path_buf();
     let guard_repo = Arc::new(fs_guard::TursoGuardRepository::open(store).unwrap());
     let (engine, _enrolment) = fs_guard::GuardEngine::open_with(

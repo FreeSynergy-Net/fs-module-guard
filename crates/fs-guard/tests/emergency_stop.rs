@@ -4,9 +4,7 @@ mod common;
 
 use common::{AI, OWNER, World, args};
 use fs_guard::{AiGrant, Gate, Guard, GuardError, GuardMode, Refusal, Verdict};
-use fs_messages_core::{
-    Error, MessageAction, Messenger, ToolCallOutcome, ToolCallRisk, ToolCallState,
-};
+use fs_module_message_contract::{ToolCallOutcome, ToolCallRisk, ToolCallState};
 use serde_json::json;
 #[tokio::test]
 async fn stop_refuses_every_ai_takes_all_releases_and_settles_all_calls() {
@@ -17,12 +15,8 @@ async fn stop_refuses_every_ai_takes_all_releases_and_settles_all_calls() {
     let d = w
         .owner
         .decide(&w.identity, approved.message, &approved.call, "allow-once");
-    w.repo
-        .act(
-            approved.conversation,
-            approved.message,
-            MessageAction::Decide(d),
-        )
+    w.world
+        .decide(approved.conversation, approved.message, d)
         .await
         .unwrap();
 
@@ -67,16 +61,11 @@ async fn a_late_decision_after_the_stop_gets_a_problem() {
         .decide(&w.identity, q.message, &q.call, "allow-once");
     w.engine.stop(&w.stop_proof()).await.unwrap();
     let before = w.record().await;
-    let result = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await;
+    let result = w.world.decide(q.conversation, q.message, d).await;
     assert!(matches!(
-        result,
-        Err(Error::DecisionRefused {
-            problem: fs_messages_core::DecisionProblem::Settled,
-            ..
-        })
+        &result,
+        Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e)
+            == Some(fs_module_message_contract::refusal::DecisionRefusal::Settled)
     ));
     assert_eq!(w.record().await, before);
 }
@@ -183,12 +172,9 @@ async fn after_a_stop_this_process_stays_stopped_even_if_a_record_says_open() {
         Verdict::Refuse(Refusal::Stopped)
     );
     assert_eq!(w.engine.state().await.mode, GuardMode::Stopped);
-    let result = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(click))
-        .await;
+    let result = w.world.decide(q.conversation, q.message, click).await;
     assert!(
-        matches!(result, Err(Error::DecisionRefused { .. })),
+        matches!(result, Err(ref e) if fs_module_message_contract::refusal::DecisionRefusal::of(e).is_some()),
         "{result:?}"
     );
     assert_eq!(w.engine.admit_message(AI).await, Err(Refusal::Stopped));

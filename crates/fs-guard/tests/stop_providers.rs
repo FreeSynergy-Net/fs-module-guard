@@ -6,18 +6,18 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use common::{AI, World, args};
+use common::{AI, Cannot, Turns, World, args};
 use fs_guard::{Gate, Guard, GuardMode, Refusal, Verdict};
-use fs_messages_core::{
-    Error, Ingest, MessageAction, Messenger, Provider, ToolCall, ToolCallKind, ToolCallOutcome,
-    ToolCallState, TurnScope, TurnStopOutcome,
+use fs_module_message_contract::{
+    ToolCall, ToolCallKind, ToolCallOutcome, ToolCallState, TurnStopOutcome,
 };
 use tokio::sync::Notify;
+
 struct CanStop(Arc<Notify>);
 
 #[async_trait]
-impl Provider for CanStop {
-    async fn stop_turns(&self, _scope: &TurnScope) -> fs_messages_core::Result<()> {
+impl Turns for CanStop {
+    async fn end(&self) -> Result<(), Cannot> {
         self.0.notify_one();
         Ok(())
     }
@@ -26,8 +26,8 @@ impl Provider for CanStop {
 struct Hangs;
 
 #[async_trait]
-impl Provider for Hangs {
-    async fn stop_turns(&self, _scope: &TurnScope) -> fs_messages_core::Result<()> {
+impl Turns for Hangs {
+    async fn end(&self) -> Result<(), Cannot> {
         std::future::pending().await
     }
 }
@@ -35,8 +35,8 @@ impl Provider for Hangs {
 struct Panics;
 
 #[async_trait]
-impl Provider for Panics {
-    async fn stop_turns(&self, _scope: &TurnScope) -> fs_messages_core::Result<()> {
+impl Turns for Panics {
+    async fn end(&self) -> Result<(), Cannot> {
         panic!("a provider falls over");
     }
 }
@@ -44,17 +44,17 @@ impl Provider for Panics {
 struct CannotStop;
 
 #[async_trait]
-impl Provider for CannotStop {}
+impl Turns for CannotStop {}
 
 #[tokio::test]
 async fn providers_are_asked_and_each_answer_is_in_the_report() {
     let w = World::open().await;
-    let can = w.account("a@x", "mail").await;
-    let cannot = w.account("b@x", "mail").await;
+    let can = w.account("a@x");
+    let cannot = w.account("b@x");
     let notified = Arc::new(Notify::new());
-    w.repo
+    w.world
         .register_provider(can.id, Arc::new(CanStop(notified.clone())));
-    w.repo.register_provider(cannot.id, Arc::new(CannotStop));
+    w.world.register_provider(cannot.id, Arc::new(CannotStop));
     let report = w.engine.stop(&w.stop_proof()).await.unwrap();
     tokio::time::timeout(Duration::from_secs(1), notified.notified())
         .await
@@ -79,10 +79,10 @@ async fn providers_are_asked_and_each_answer_is_in_the_report() {
 async fn a_provider_that_hangs_or_panics_cannot_hold_up_the_stop() {
     let dir_w = World::open().await;
     let w = dir_w;
-    let hang = w.account("h@x", "mail").await;
-    let panic = w.account("p@x", "mail").await;
-    w.repo.register_provider(hang.id, Arc::new(Hangs));
-    w.repo.register_provider(panic.id, Arc::new(Panics));
+    let hang = w.account("h@x");
+    let panic = w.account("p@x");
+    w.world.register_provider(hang.id, Arc::new(Hangs));
+    w.world.register_provider(panic.id, Arc::new(Panics));
     let engine = w.engine.clone();
     let proof = w.stop_proof();
     let stop = tokio::spawn(async move { engine.stop(&proof).await });
@@ -114,22 +114,18 @@ async fn a_provider_that_hangs_or_panics_cannot_hold_up_the_stop() {
 #[tokio::test]
 async fn conversation_stop_settles_the_calls_there_and_only_there() {
     let w = World::working().await;
-    let mail = w.account("me@example.org", "mail").await;
+    let mail = w.account("me@example.org");
     let notified = Arc::new(Notify::new());
-    w.repo
+    w.world
         .register_provider(mail.id, Arc::new(CanStop(notified.clone())));
-    let fs_messages_core::Ingested::Stored(note) = w.deliver(mail.id, "m1", "x@y").await.unwrap()
-    else {
-        panic!()
-    };
-    let here = w.repo.conversations(None, false, None).await.unwrap().items[0].id;
     let report = ToolCall {
+        id: "t1".into(),
         name: "rm".into(),
         kind: ToolCallKind::RunsCommand,
         state: ToolCallState::Working,
         ..ToolCall::default()
     };
-    w.repo.record_tool_call(note, "t1", report).await.unwrap();
+    let (here, note) = w.world.deliver(&mail, "x@y", vec![report]).await;
     let caller = fs_guard::Caller::in_conversation(AI, here);
     let input = fs_guard::Arguments::from_value(&args("/q")).unwrap();
     let Verdict::Ask(q) = w.engine.check(&caller, "message.delete", &input).await else {
@@ -139,13 +135,13 @@ async fn conversation_stop_settles_the_calls_there_and_only_there() {
     let elsewhere = w.ask("message.delete", args("/elsewhere")).await;
     assert_ne!(elsewhere.conversation, here);
 
-    w.repo.stop(here).await.unwrap();
+    w.world.stop(here).await.unwrap();
     tokio::time::timeout(Duration::from_secs(1), notified.notified())
         .await
         .unwrap();
 
     assert_eq!(w.shown(&q).await.outcome, ToolCallOutcome::Cancelled);
-    let agents = w.repo.message(here, note).await.unwrap().tool_calls;
+    let agents = w.world.message(here, note).await.unwrap().calls;
     assert_eq!(
         agents[0].outcome,
         ToolCallOutcome::Cancelled,
@@ -161,26 +157,21 @@ async fn conversation_stop_settles_the_calls_there_and_only_there() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    assert!(
-        w.repo
-            .act(q.conversation, q.message, MessageAction::Decide(d))
-            .await
-            .is_err()
-    );
+    assert!(w.world.decide(q.conversation, q.message, d).await.is_err());
 }
 
 #[tokio::test]
 async fn conversation_stop_reports_a_provider_that_cannot_end_a_turn() {
     let w = World::working().await;
-    let mail = w.account("me@example.org", "mail").await;
-    w.repo.register_provider(mail.id, Arc::new(CannotStop));
-    w.deliver(mail.id, "m1", "x@y").await.unwrap();
-    let here = w.repo.conversations(None, false, None).await.unwrap().items[0].id;
-    let result = w.repo.stop(here).await;
+    let mail = w.account("me@example.org");
+    w.world.register_provider(mail.id, Arc::new(CannotStop));
+    w.deliver(&mail, "x@y").await;
+    let here = w.world.conversations()[0];
+    let result = w.world.stop(here).await;
     assert!(
-        matches!(&result, Err(Error::Unsupported(u)) if u.capability() == "turn.stop"),
+        matches!(&result, Err(e) if e.detail() == "guard-unsupported"),
         "{result:?}"
     );
     let unknown = fs_objects::ObjectId::new();
-    assert!(w.repo.stop(unknown).await.is_err());
+    assert!(w.world.stop(unknown).await.is_err());
 }

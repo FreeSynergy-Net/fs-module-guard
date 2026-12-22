@@ -9,7 +9,7 @@ use common::{AI, World, args};
 use fs_guard::{
     Guard, GuardError, GuardMode, Method, Refusal, STATE_ID, TursoGuardRepository, Verdict,
 };
-use fs_messages_core::ToolCallRisk;
+use fs_module_message_contract::ToolCallRisk;
 use fs_objects::traits::UnloggedObjects;
 use fs_objects::{Envelope, ObjectId, StoredObject, TursoStore};
 use serde_json::{Value, json};

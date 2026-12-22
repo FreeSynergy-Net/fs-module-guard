@@ -6,7 +6,6 @@ mod common;
 
 use common::{World, args};
 use fs_guard::{Allowance, Refusal, Verdict};
-use fs_messages_core::{Error, MessageAction, Messenger as _};
 use serde_json::json;
 
 /// What v0.2.0 left: the call, and no grant that names the program.
@@ -23,12 +22,9 @@ async fn an_open_question_from_before_cannot_be_approved_without_a_release() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    let result = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await;
+    let result = w.world.decide(q.conversation, q.message, d).await;
     assert!(
-        matches!(result, Err(Error::DecisionRefused { .. })),
+        matches!(result, Err(ref e) if fs_module_message_contract::refusal::DecisionRefusal::of(e).is_some()),
         "{result:?}"
     );
     assert_eq!(w.record().await, before, "a refusal changes nothing");
@@ -41,10 +37,7 @@ async fn an_approval_from_before_is_not_used_up_without_a_release() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     as_before_the_update(&w).await;
     assert_eq!(
         w.check("message.delete", args("/m")).await,
@@ -53,7 +46,7 @@ async fn an_approval_from_before_is_not_used_up_without_a_release() {
     // The approval is not lost by that: with a release it still counts, within its two minutes.
     w.release(
         common::AI,
-        fs_messages_core::ToolCallRisk::Changes,
+        fs_module_message_contract::ToolCallRisk::Changes,
         "changes",
     )
     .await;

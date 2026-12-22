@@ -9,41 +9,32 @@ use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use common::rigs::{Rig, eventually};
+use common::{Cannot, Turns};
 use fs_guard::{Guard, GuardMode, Method, Refusal, Verdict};
-use fs_messages_core::{Provider, TurnScope, TurnStopOutcome};
+use fs_module_message_contract::TurnStopOutcome;
 use tokio::sync::Notify;
 struct Counts(Arc<Notify>);
 
 #[async_trait]
-impl Provider for Counts {
-    async fn stop_turns(&self, _scope: &TurnScope) -> fs_messages_core::Result<()> {
+impl Turns for Counts {
+    async fn end(&self) -> Result<(), Cannot> {
         self.0.notify_one();
         Ok(())
     }
 }
 
-async fn with_provider(r: &Rig) -> Arc<Notify> {
-    let account = r
-        .repo
-        .add_account(fs_messages_core::AccountSetup {
-            address: "a@x".into(),
-            kind: "mail".into(),
-            secret: String::new(),
-        })
-        .await
-        .unwrap();
+fn with_provider(r: &Rig) -> Arc<Notify> {
+    let account = r.world.add_account("a@x");
     let notified = Arc::new(Notify::new());
-    r.repo
+    r.world
         .register_provider(account.id, Arc::new(Counts(notified.clone())));
     notified
 }
 
-use fs_messages_core::Messenger as _;
-
 #[tokio::test]
 async fn a_hanging_read_cannot_hold_up_the_stop_the_latch_is_first_and_providers_are_asked() {
     let r = Rig::open().await;
-    let asked = with_provider(&r).await;
+    let asked = with_provider(&r);
     let proof = r.proof(Method::Stop);
     r.faulty.hang_loads.store(true, Ordering::SeqCst);
     let engine = r.engine.clone();
@@ -79,7 +70,7 @@ async fn a_hanging_read_cannot_hold_up_the_stop_the_latch_is_first_and_providers
 #[tokio::test]
 async fn a_hanging_save_cannot_hold_up_the_stop() {
     let r = Rig::open().await;
-    let asked = with_provider(&r).await;
+    let asked = with_provider(&r);
     r.faulty.hang_saves.store(true, Ordering::SeqCst);
     let started = Instant::now();
     let report = r.engine.stop(&r.proof(Method::Stop)).await.unwrap();
@@ -97,7 +88,7 @@ async fn a_hanging_save_cannot_hold_up_the_stop() {
 #[tokio::test]
 async fn a_caller_that_walks_away_does_not_take_the_stop_with_it() {
     let r = Rig::open().await;
-    let asked = with_provider(&r).await;
+    let asked = with_provider(&r);
     let proof = r.proof(Method::Stop);
     r.faulty.hang_saves.store(true, Ordering::SeqCst);
     {
@@ -122,7 +113,7 @@ async fn a_caller_that_walks_away_does_not_take_the_stop_with_it() {
 #[tokio::test]
 async fn a_panic_in_one_step_takes_no_other_step_with_it() {
     let r = Rig::open().await;
-    let asked = with_provider(&r).await;
+    let asked = with_provider(&r);
     r.faulty.panic_saves.store(true, Ordering::SeqCst);
     r.faulty.panic_appends.store(true, Ordering::SeqCst);
     let report = r.engine.stop(&r.proof(Method::Stop)).await.unwrap();

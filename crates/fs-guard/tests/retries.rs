@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, World, args};
 use fs_guard::{Caller, Gate, Refusal, Verdict};
-use fs_messages_core::{MessageAction, Messenger, ToolCallState};
+use fs_module_message_contract::ToolCallState;
 #[tokio::test]
 async fn retries_of_one_question_have_a_limit_and_the_question_stays_for_the_person() {
     let w = World::working().await;
@@ -35,10 +35,7 @@ async fn retries_of_one_question_have_a_limit_and_the_question_stays_for_the_per
     // The person can still answer, and that goes through whatever the counter says.
     let fresh = w.shown(&q).await;
     let d = w.owner.decide(&w.identity, q.message, &fresh, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     assert!(matches!(
         w.check("message.delete", args("/m")).await,
         Verdict::Allow(_)
@@ -69,7 +66,7 @@ async fn the_same_question_is_not_put_twice_and_open_questions_are_limited() {
 
 #[tokio::test]
 async fn finished_needs_the_callers_running_call_and_settled_is_final() {
-    use fs_messages_core::ToolCallOutcome;
+    use fs_module_message_contract::ToolCallOutcome;
     let w = World::working().await;
     let q = w.ask("message.delete", args("/m")).await;
     let caller = Caller::new(AI);
@@ -83,10 +80,7 @@ async fn finished_needs_the_callers_running_call_and_settled_is_final() {
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     assert!(matches!(
         w.check("message.delete", args("/m")).await,
         Verdict::Allow(_)

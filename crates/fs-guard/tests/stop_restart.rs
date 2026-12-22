@@ -17,14 +17,15 @@ async fn restart_on(r: Rig) -> (Arc<fs_guard::GuardEngine>, Arc<Faulty>, Rig2) {
         dir,
         store,
         faulty,
-        repo,
+        world,
         engine,
         enrolment,
         clock,
         owner,
         identity,
     } = r;
-    drop((repo, engine, enrolment, faulty));
+    world.detach_guard();
+    drop((world, engine, enrolment, faulty));
     let faulty = loop {
         // A retry in flight can hold the last handle for a moment.
         match fs_guard::TursoGuardRepository::open(store.clone()) {
@@ -105,16 +106,12 @@ async fn an_unwritten_stop_survives_a_restart_with_nothing_coming_back() {
 
 #[tokio::test]
 async fn an_approved_destructive_call_does_not_come_back_after_a_restart() {
-    use fs_messages_core::{MessageAction, Messenger};
     let w = World::working().await;
     let q = w.ask("message.delete", common::args("/m")).await;
     let d = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(d))
-        .await
-        .unwrap();
+    w.world.decide(q.conversation, q.message, d).await.unwrap();
     // Stop written; then the store is put back to what it held before, as a lost write would.
     let open_record = w.record().await.unwrap();
     w.engine.stop(&w.stop_proof()).await.unwrap();

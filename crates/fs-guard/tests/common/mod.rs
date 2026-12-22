@@ -1,12 +1,13 @@
 //! Shared test helpers: real encrypted `TursoStore`s in temp files, a real messenger, real signatures.
 #![allow(dead_code, unused_imports)] // each test file uses a different subset
+#![allow(clippy::struct_field_names)]
 
 pub mod destination;
 pub mod device;
-pub mod events;
-pub mod ideas;
 pub mod program;
 pub mod rigs;
+pub mod world;
+pub use world::{Account, Cannot, MessageWorld, Turns};
 
 pub use device::{Device, TestClock};
 
@@ -21,10 +22,8 @@ use fs_guard::{
     GuardEngine, GuardProof, LocalEnrolment, Method, OwnerOnly, Question, STATE_ID,
     TursoGuardRepository, Verdict, decide_arguments, signed_bytes,
 };
-use fs_messages_core::{
-    Account, AccountSetup, Ingest, Ingested, Kind, Messenger, MessengerConfig, MessengerRepo,
-    RawMessage, ToolCall, ToolCallDecision, ToolCallRisk,
-};
+use fs_module_message_contract::refusal::DecisionRefusal;
+use fs_module_message_contract::{ToolCall, ToolCallDecision, ToolCallRisk};
 use fs_objects::traits::UnloggedObjects;
 use fs_objects::{Cipher, EncryptionKey, ObjectId, OpenOptions, StaticKeyProvider, TursoStore};
 use serde_json::{Value, json};
@@ -35,21 +34,22 @@ pub const AI: &str = "https://local.invalid/ai/helper";
 pub const OTHER_AI: &str = "https://local.invalid/ai/other";
 
 pub fn encrypted() -> OpenOptions {
-    OpenOptions {
-        key_provider: Some(Arc::new(StaticKeyProvider(EncryptionKey {
-            cipher: Cipher::Aes256Gcm,
-            key: vec![7; 32],
-        }))),
-        ..OpenOptions::default()
-    }
+    let key = EncryptionKey::new(Cipher::Aes256Gcm, vec![7; 32]).expect("a 32-byte key");
+    OpenOptions::default()
+        .with_key_provider(Arc::new(StaticKeyProvider::new(key)))
+        .with_owner(fs_objects::PersonRef {
+            id: <fs_types::Reference as fs_types::BasicValue>::parse(OWNER)
+                .expect("an owner address"),
+            art: fs_types::PersonArt::Person,
+            abzug: None,
+        })
 }
 
 /// One program, on real stores in files that survive a restart.
 pub struct World {
     pub dir: TempDir,
     pub store: Arc<TursoStore>,
-    pub messages: Arc<TursoStore>,
-    pub repo: MessengerRepo,
+    pub world: MessageWorld,
     pub engine: Arc<GuardEngine>,
     pub enrolment: LocalEnrolment,
     pub clock: Arc<TestClock>,
@@ -82,18 +82,14 @@ impl World {
     pub async fn fresh() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let store = turso(dir.path().join("guard.db")).await;
-        let messages = turso(dir.path().join("messages.db")).await;
-        let repo = MessengerRepo::open_turso(messages.clone(), MessengerConfig::new(OWNER))
-            .await
-            .unwrap();
+        let world = MessageWorld::default();
         let clock = Arc::new(TestClock::default());
         let (engine, enrolment) = engine_on(&store, &clock, &dir.path().join("guard.stopped"));
-        engine.attach(&repo).unwrap();
+        engine.attach(&world).unwrap();
         Self {
             dir,
             store,
-            messages,
-            repo,
+            world,
             engine,
             enrolment,
             clock,
@@ -119,32 +115,28 @@ impl World {
         w
     }
 
-    /// As after a restart: every handle dropped, and the files opened again. The device stays.
+    /// As after a restart: the guard's handles dropped and its file opened again, the messages kept (they are the
+    /// message module's). The device stays.
     pub async fn restart(self) -> Self {
         let Self {
             dir,
             store,
-            messages,
-            repo,
+            world,
             engine,
             enrolment,
             clock,
             owner,
             identity,
         } = self;
-        drop((store, messages, repo, engine, enrolment));
+        drop((store, engine, enrolment));
+        world.detach_guard();
         let store = turso(dir.path().join("guard.db")).await;
-        let messages = turso(dir.path().join("messages.db")).await;
-        let repo = MessengerRepo::open_turso(messages.clone(), MessengerConfig::new(OWNER))
-            .await
-            .unwrap();
         let (engine, enrolment) = engine_on(&store, &clock, &dir.path().join("guard.stopped"));
-        engine.attach(&repo).unwrap();
+        engine.attach(&world).unwrap();
         Self {
             dir,
             store,
-            messages,
-            repo,
+            world,
             engine,
             enrolment,
             clock,
@@ -153,12 +145,20 @@ impl World {
         }
     }
 
+    /// A new account of the message world.
+    pub fn account(&self, address: &str) -> Account {
+        self.world.add_account(address)
+    }
+
     /// Another conversation, with a message in it.
     pub async fn repo_conversation(&self, id: &str) -> ObjectId {
-        let account = self.account(&format!("{id}@example.org"), "mail").await;
-        self.deliver(account.id, id, "x@y").await.unwrap();
-        let page = self.repo.conversations(None, false, None).await.unwrap();
-        page.items[0].id
+        let account = self.account(&format!("{id}@example.org"));
+        self.deliver(&account, "x@y").await.0
+    }
+
+    /// The newest conversation.
+    pub fn conversation(&self) -> ObjectId {
+        self.world.conversations()[0]
     }
 
     /// Past the pause between retries.
@@ -242,41 +242,17 @@ impl World {
         self.store.put_unlogged(object).await.unwrap();
     }
 
-    pub async fn account(&self, address: &str, kind: &str) -> Account {
-        self.repo
-            .add_account(AccountSetup {
-                address: address.into(),
-                kind: kind.into(),
-                secret: String::new(),
-            })
+    /// A message of `sender` arrives, holding nothing.
+    pub async fn deliver(&self, account: &Account, sender: &str) -> (ObjectId, ObjectId) {
+        self.world.deliver(account, sender, vec![]).await
+    }
+
+    /// The call of a question, as the message world shows it.
+    pub async fn shown(&self, q: &Question) -> ToolCall {
+        self.world
+            .call(q.conversation, q.message, &q.call.id)
             .await
             .unwrap()
-    }
-
-    pub async fn deliver(
-        &self,
-        account: ObjectId,
-        id: &str,
-        sender: &str,
-    ) -> fs_messages_core::Result<Ingested> {
-        let mut raw = RawMessage::new(
-            fs_messages_core::ExternalId::new("uid", id),
-            fs_messages_core::ExternalId::new("thread", "t"),
-            Kind::Chat,
-            sender,
-            "hello",
-        );
-        raw.encryption = fs_messages_core::Encryption::Mls;
-        self.repo.ingest(account, raw).await
-    }
-
-    pub async fn shown(&self, q: &Question) -> ToolCall {
-        let m = self.repo.message(q.conversation, q.message).await.unwrap();
-        m.tool_calls
-            .iter()
-            .find(|c| c.id == q.call.id)
-            .unwrap()
-            .clone()
     }
 
     pub fn doc_mode(record: &Value) -> &str {
@@ -289,4 +265,61 @@ pub const PROGRAM: &str = "message";
 
 pub fn args(path: &str) -> Value {
     json!({ "path": path })
+}
+
+/// What kind of refusal a reason text of the old messenger meant: the door only carries the class.
+pub fn class_of(why: &str) -> DecisionRefusal {
+    if why.contains("digest") || why.contains("revision") {
+        DecisionRefusal::Stale
+    } else if why.contains("settled") {
+        DecisionRefusal::Settled
+    } else if why.contains("not the person asked") {
+        DecisionRefusal::NotAskedOf
+    } else {
+        DecisionRefusal::Invalid
+    }
+}
+
+/// Refused with this class, and nothing written anywhere: state, shown call, guard log, message writes.
+pub async fn refused_as(
+    w: &World,
+    q: &fs_guard::Question,
+    d: ToolCallDecision,
+    class: DecisionRefusal,
+) {
+    let record = w.record().await;
+    let shown = w.shown(q).await;
+    let log = w.engine.log().await.unwrap().len();
+    let writes = w.world.write_calls().len();
+    let result = w.world.decide(q.conversation, q.message, d).await;
+    assert!(
+        matches!(&result, Err(e) if DecisionRefusal::of(e) == Some(class)),
+        "expected {class:?}, got {result:?}"
+    );
+    assert_eq!(w.record().await, record, "the state changed");
+    assert_eq!(w.shown(q).await, shown, "what is shown changed");
+    assert_eq!(w.engine.log().await.unwrap().len(), log, "logged");
+    assert_eq!(w.world.write_calls().len(), writes, "something was written");
+}
+
+/// Where the announcements stand now; `next_call` looks only at what comes after.
+pub fn listen(w: &World) -> usize {
+    w.world.announced().len()
+}
+
+/// How the guard last announced the call `id` since `since`.
+pub fn next_call(w: &World, since: usize, id: &str) -> ToolCall {
+    w.world
+        .announced()
+        .into_iter()
+        .skip(since)
+        .rev()
+        .find(|(_, _, c)| c.id == id)
+        .map(|(_, _, c)| c)
+        .expect("the guard announced the call")
+}
+
+/// Nothing was announced since `since`.
+pub fn silence(w: &World, since: usize) {
+    assert_eq!(w.world.announced().len(), since, "expected no announcement");
 }

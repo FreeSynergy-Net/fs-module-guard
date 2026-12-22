@@ -9,7 +9,7 @@ use common::{AI, World, args};
 use fs_guard::{
     Allowance, Arguments, Caller, Gate, Guard, Method, Question, Refusal, Sensitivity, Verdict,
 };
-use fs_messages_core::{Error, MessageAction, Messenger, ToolCallChoice, ToolCallRisk as R};
+use fs_module_message_contract::{ToolCallChoice, ToolCallRisk as R};
 
 fn input(path: &str) -> Arguments {
     Arguments::from_value(&args(path)).unwrap()
@@ -63,15 +63,11 @@ async fn revise_does_not_bring_back_allow_class() {
         .owner
         .decide(&w.identity, revised.message, &revised.call, "allow-class");
     let refused = w
-        .repo
-        .act(
-            revised.conversation,
-            revised.message,
-            MessageAction::Decide(d),
-        )
+        .world
+        .decide(revised.conversation, revised.message, d)
         .await;
     assert!(
-        matches!(refused, Err(Error::DecisionRefused { .. })),
+        matches!(refused, Err(ref e) if fs_module_message_contract::refusal::DecisionRefusal::of(e).is_some()),
         "{refused:?}"
     );
     assert!(

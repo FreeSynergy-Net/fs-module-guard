@@ -4,7 +4,7 @@ mod common;
 
 use common::{AI, World};
 use fs_guard::{Allowance, Arguments, Caller, Gate, Refusal, Verdict};
-use fs_messages_core::{Error, MessageAction, Messenger, ToolCallState};
+use fs_module_message_contract::ToolCallState;
 use serde_json::json;
 fn rm_home() -> serde_json::Value {
     json!({ "command": "rm -rf ~" })
@@ -31,12 +31,9 @@ async fn a_click_signed_for_q1_cannot_approve_q2_that_replaced_it() {
     let before = w.record().await;
     let mut at_q2 = click.clone();
     at_q2.tool_call.clone_from(&q2.call.id);
-    let result = w
-        .repo
-        .act(q2.conversation, q2.message, MessageAction::Decide(at_q2))
-        .await;
+    let result = w.world.decide(q2.conversation, q2.message, at_q2).await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("digest")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("digest"))),
         "{result:?}"
     );
     let mut with_q2_digest = click.clone();
@@ -45,34 +42,26 @@ async fn a_click_signed_for_q1_cannot_approve_q2_that_replaced_it() {
         .arguments_digest
         .clone_from(&q2.call.arguments_digest);
     let result = w
-        .repo
-        .act(
-            q2.conversation,
-            q2.message,
-            MessageAction::Decide(with_q2_digest),
-        )
+        .world
+        .decide(q2.conversation, q2.message, with_q2_digest)
         .await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("proof")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("proof"))),
         "{result:?}"
     );
     let result = w
-        .repo
-        .act(
-            q2.conversation,
-            q2.message,
-            MessageAction::Decide(click.clone()),
-        )
+        .world
+        .decide(q2.conversation, q2.message, click.clone())
         .await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("no such call")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("no such call"))),
         "{result:?}"
     );
     assert_eq!(w.record().await, before);
 
     // Sent as it was signed, it approves q1 and only q1.
-    w.repo
-        .act(q1.conversation, q1.message, MessageAction::Decide(click))
+    w.world
+        .decide(q1.conversation, q1.message, click)
         .await
         .unwrap();
     assert_eq!(w.shown(&q2).await.state, ToolCallState::Question);
@@ -110,15 +99,11 @@ async fn the_same_call_with_a_new_revision_does_not_take_the_old_click() {
 
     let before = w.record().await;
     let result = w
-        .repo
-        .act(
-            q.conversation,
-            q.message,
-            MessageAction::Decide(click.clone()),
-        )
+        .world
+        .decide(q.conversation, q.message, click.clone())
         .await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("digest")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("digest"))),
         "{result:?}"
     );
     // With the new digest put in by whoever sends it, the revision and the signature still fail.
@@ -127,28 +112,20 @@ async fn the_same_call_with_a_new_revision_does_not_take_the_old_click() {
         .arguments_digest
         .clone_from(&new.call.arguments_digest);
     let result = w
-        .repo
-        .act(
-            q.conversation,
-            q.message,
-            MessageAction::Decide(digest_fixed.clone()),
-        )
+        .world
+        .decide(q.conversation, q.message, digest_fixed.clone())
         .await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("revision")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("revision"))),
         "{result:?}"
     );
     digest_fixed.revision = new.call.revision;
     let result = w
-        .repo
-        .act(
-            q.conversation,
-            q.message,
-            MessageAction::Decide(digest_fixed),
-        )
+        .world
+        .decide(q.conversation, q.message, digest_fixed)
         .await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("proof")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("proof"))),
         "{result:?}"
     );
     assert_eq!(w.record().await, before);
@@ -166,12 +143,9 @@ async fn the_same_call_with_a_new_revision_does_not_take_the_old_click() {
             .await,
         Verdict::Ask(_)
     ));
-    let result = w
-        .repo
-        .act(q.conversation, q.message, MessageAction::Decide(click))
-        .await;
+    let result = w.world.decide(q.conversation, q.message, click).await;
     assert!(
-        matches!(&result, Err(Error::DecisionRefused { detail: t, .. }) if t.contains("revision")),
+        matches!(&result, Err(e) if fs_module_message_contract::refusal::DecisionRefusal::of(e) == Some(common::class_of("revision"))),
         "{result:?}"
     );
 }
@@ -210,8 +184,8 @@ async fn an_approval_lapses_when_the_input_changes_and_a_running_call_cannot_be_
     let click = w
         .owner
         .decide(&w.identity, q.message, &q.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(click))
+    w.world
+        .decide(q.conversation, q.message, click)
         .await
         .unwrap();
 
@@ -232,8 +206,8 @@ async fn an_approval_lapses_when_the_input_changes_and_a_running_call_cannot_be_
     let click = w
         .owner
         .decide(&w.identity, q.message, &asked.call, "allow-once");
-    w.repo
-        .act(q.conversation, q.message, MessageAction::Decide(click))
+    w.world
+        .decide(q.conversation, q.message, click)
         .await
         .unwrap();
     assert!(matches!(
