@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use chrono::{DateTime, Duration, Utc};
 use ed25519_compact::{KeyPair, Seed};
-use fs_guard::{Clock, GuardProof, Method, decide_arguments, signed_bytes};
+use fs_guard::{GuardProof, Method, decide_arguments, signed_bytes};
+use fs_kernel_types::Clock;
 use fs_module_message_contract::{ToolCall, ToolCallDecision};
 use fs_objects::ObjectId;
 
@@ -21,8 +22,9 @@ impl TestClock {
 }
 
 impl Clock for TestClock {
-    fn now(&self) -> DateTime<Utc> {
-        Utc::now() + *self.0.lock().unwrap()
+    fn now(&self) -> fs_kernel_types::Utc {
+        let at = Utc::now() + *self.0.lock().unwrap();
+        fs_kernel_types::Utc::from_millis(at.timestamp_millis())
     }
 }
 

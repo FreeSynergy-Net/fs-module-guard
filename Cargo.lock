@@ -673,6 +673,7 @@ dependencies = [
  "chrono",
  "ed25519-compact",
  "fs-kernel-interfaces",
+ "fs-kernel-types",
  "fs-module-message-contract",
  "fs-objects",
  "fs-types",

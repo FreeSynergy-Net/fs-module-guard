@@ -86,7 +86,7 @@ impl GuardEngine {
             conversation,
             message,
             decision,
-            now: self.clock.now(),
+            now: self.now(),
             limits: &limits,
         };
         let decided = match doc.apply_decision(&input, self.verifier.as_ref()) {

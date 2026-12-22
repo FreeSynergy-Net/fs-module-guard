@@ -99,7 +99,7 @@ impl GuardEngine {
 
     /// A bounded record of the use of a release: at most one per participant, tool and minute.
     async fn log_class_use(&self, profile: &str, capability: &str, risk: ToolCallRisk) {
-        let now = self.clock.now();
+        let now = self.now();
         let every = chrono::Duration::from_std(self.config.class_log_every)
             .unwrap_or(chrono::TimeDelta::MAX);
         let key = (profile.to_string(), capability.to_string());
@@ -153,7 +153,7 @@ impl GuardEngine {
         };
         let look = self.look();
         let profile = id_key(&caller.profile);
-        let now = self.clock.now();
+        let now = self.now();
         let limits = self.limits();
         let turn = caller.conversation;
         let judged = Judged {

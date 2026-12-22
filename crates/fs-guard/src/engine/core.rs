@@ -16,7 +16,6 @@ use fs_module_message_contract::GuardWrites;
 use tokio::sync::Mutex;
 
 use super::marker;
-use crate::clock::{Clock, SystemClock};
 use crate::destination::DestinationLookup;
 use crate::device::{DeviceVerifier, Ed25519Verifier};
 use crate::enrol::LocalEnrolment;
@@ -27,6 +26,7 @@ use crate::permission::{OwnerOnly, StopPermission};
 use crate::repo::GuardRepository;
 use crate::sensitivity::SensitivityLookup;
 use crate::state::{Limits, StopMark};
+use fs_kernel_types::{Clock, SystemClock};
 
 /// How the guard runs. The numbers are provisional, see `DESIGN.md`.
 #[derive(Clone, Debug)]
@@ -118,6 +118,12 @@ pub struct GuardEngine {
 }
 
 impl GuardEngine {
+    /// The instant now, from the clock the engine was given (the guard's documents still hold `chrono` instants).
+    pub(crate) fn now(&self) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::from_timestamp_millis(self.clock.now().millis())
+            .unwrap_or(chrono::DateTime::UNIX_EPOCH)
+    }
+
     /// Open with Ed25519, only the owner for the stop, and the system clock. The enrolment path comes
     /// back with it and only from here: keep it with the local console, and hand it to nothing else.
     pub fn open(

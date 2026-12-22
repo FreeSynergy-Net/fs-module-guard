@@ -10,6 +10,7 @@ rust-version.workspace = true
 
 [dependencies]
 fs-module-message-contract = { version = "0.2", registry = "freesynergy" }
+fs-kernel-types = { version = "0.2", registry = "freesynergy" }
 fs-objects = { version = "0.5.0", registry = "freesynergy" }
 fs-kernel-interfaces = { version = "0.8.1", registry = "freesynergy" }
 # Ed25519 in pure Rust, MIT. Not ed25519-dalek: that and curve25519-dalek are BSD-3-Clause.

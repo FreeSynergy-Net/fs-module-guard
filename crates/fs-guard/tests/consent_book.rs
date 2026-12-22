@@ -6,8 +6,8 @@ mod common;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use chrono::{DateTime, Utc};
-use fs_guard::{Clock, ConsentBook, ConsentOutcome as Outcome, History, Say};
+use fs_guard::{ConsentBook, ConsentOutcome as Outcome, History, Say};
+use fs_kernel_types::Clock;
 use fs_objects::{ObjectId, Store, TursoStore};
 
 const AI: &str = "https://example.org/people/claude";
@@ -15,8 +15,8 @@ const AI: &str = "https://example.org/people/claude";
 struct Manual(AtomicI64);
 
 impl Clock for Manual {
-    fn now(&self) -> DateTime<Utc> {
-        DateTime::from_timestamp(self.0.load(Ordering::SeqCst), 0).unwrap()
+    fn now(&self) -> fs_kernel_types::Utc {
+        fs_kernel_types::Utc::from_millis(self.0.load(Ordering::SeqCst) * 1000)
     }
 }
 

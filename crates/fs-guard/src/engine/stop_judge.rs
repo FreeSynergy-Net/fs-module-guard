@@ -23,7 +23,7 @@ pub(crate) const LOCAL_CONSOLE: &str = "urn:freesynergy:messenger:local-console"
 impl GuardEngine {
     /// Who may pull it. Answers the mark, or why not. With no readable state there is no way to ask.
     async fn judge(&self, proof: Option<&GuardProof>) -> Result<StopMark, Refusal> {
-        let at = self.clock.now();
+        let at = self.now();
         let Some(proof) = proof else {
             return Ok(StopMark {
                 by: LOCAL_CONSOLE.to_string(),
@@ -76,7 +76,7 @@ impl GuardEngine {
         proof: Option<GuardProof>,
     ) -> Result<StopMark, Refusal> {
         let judge = self.clone();
-        let at = self.clock.now();
+        let at = self.now();
         let task = tokio::spawn(async move { judge.judge(proof.as_ref()).await });
         match timeout(self.config.judge_wait, task).await {
             Ok(Ok(judged)) => judged,

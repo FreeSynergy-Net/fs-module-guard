@@ -20,10 +20,11 @@ use std::sync::{Arc, Mutex};
 use chrono::{DateTime, Duration, Utc};
 use ed25519_compact::{KeyPair, Seed};
 use fs_guard::{
-    AiGrant, Arguments, Caller, Clock, DeviceVerifier, Ed25519Verifier, Gate, Guard, GuardConfig,
+    AiGrant, Arguments, Caller, DeviceVerifier, Ed25519Verifier, Gate, Guard, GuardConfig,
     GuardEngine, GuardProof, LocalEnrolment, Method, OwnerOnly, Question, STATE_ID,
     TursoGuardRepository, Verdict, decide_arguments, signed_bytes,
 };
+use fs_kernel_types::Clock;
 use fs_module_message_contract::refusal::DecisionRefusal;
 use fs_module_message_contract::{ToolCall, ToolCallDecision, ToolCallRisk};
 use fs_objects::traits::UnloggedObjects;

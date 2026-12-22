@@ -41,7 +41,7 @@ impl GuardEngine {
     /// Applies only to the same question: an approved one always goes through. Refusing here leaves
     /// the question open for the person.
     pub(super) fn count_retry(&self, id: &str) -> Result<(), Refusal> {
-        let now = self.clock.now();
+        let now = self.now();
         let mut retries = self.retries.lock().unwrap_or_else(PoisonError::into_inner);
         let held = retries.entry(id.to_string()).or_insert(Retries {
             count: 0,
@@ -61,7 +61,7 @@ impl GuardEngine {
     }
 
     async fn sweep(&self, doc: &mut GuardDoc) {
-        for id in doc.sweep_expired(self.clock.now()) {
+        for id in doc.sweep_expired(self.now()) {
             if let Some(call) = doc.calls.iter().find(|c| c.id == id) {
                 // Cleared away without asking for the destination: only a question that is shown
                 // as open needs it. A click on this card is refused either way.
@@ -83,7 +83,7 @@ impl GuardEngine {
             return Verdict::Refuse(Refusal::NoWayToAsk);
         };
         self.sweep(&mut doc).await;
-        let now = self.clock.now();
+        let now = self.now();
         let mut call = CallRecord {
             id: ObjectId::new().to_string(),
             caller: profile.to_string(),

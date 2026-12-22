@@ -16,7 +16,6 @@
 
 mod api;
 mod arguments;
-mod clock;
 mod consent;
 mod consent_book;
 mod destination;
@@ -43,7 +42,6 @@ mod words;
 
 pub use api::{Gate, Guard};
 pub use arguments::{Arguments, ArgumentsError};
-pub use clock::{Clock, SystemClock};
 pub use consent::{Consent, History, Outcome as ConsentOutcome, Say};
 pub use consent_book::ConsentBook;
 pub use destination::{Destination, DestinationLookup};

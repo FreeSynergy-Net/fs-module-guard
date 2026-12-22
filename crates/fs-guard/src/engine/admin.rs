@@ -139,7 +139,7 @@ impl Guard for GuardEngine {
     }
 
     async fn invite(&self, profile: &str, proof: &GuardProof) -> Result<(), GuardError> {
-        let now = self.clock.now();
+        let now = self.now();
         let owner = self.config.owner.clone();
         let (key, signer) = (id_key(profile), id_key(&proof.signer));
         let entry = GuardLogEntry::new("invite", &signer).about(&key);

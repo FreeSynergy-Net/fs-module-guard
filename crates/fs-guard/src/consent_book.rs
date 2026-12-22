@@ -10,10 +10,10 @@ use std::sync::Arc;
 use fs_objects::{Envelope, ObjectId, Query, Store, StoredObject};
 use tokio::sync::Mutex;
 
-use crate::clock::Clock;
 use crate::consent::{Consent, History, Outcome, Say};
 use crate::error::GuardError;
 use crate::words::{CONSENT_NOTICE, DESTINATION_UNKNOWN, FOREIGN_WARNING};
+use fs_kernel_types::Clock;
 
 const TYPE: &str = "freesynergy.net:AiConsent";
 const CONTEXT: &str = "messenger-guard";
@@ -98,7 +98,7 @@ impl ConsentBook {
         };
         let mut consent: Consent = serde_json::from_value(found.content.clone())
             .map_err(|e| GuardError::NotPersisted(e.to_string()))?;
-        let now = u64::try_from(self.clock.now().timestamp()).unwrap_or(0);
+        let now = u64::try_from(self.clock.now().millis() / 1000).unwrap_or(0);
         let outcome = f(&mut consent, now);
         self.save(conversation, ai, &consent, Some(found)).await?;
         Ok(outcome)
