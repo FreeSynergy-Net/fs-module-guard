@@ -21,5 +21,5 @@ These are the open items for this repo.
   - `every_capability_the_program_reports_is_in_the_table`, `the_uris_are_the_contracts` (2), `this_test_knows_every_method_of_the_traits` -> module (capability report, URIs and the method list belong to the module that has the Messenger).
   - `a_message_met_by_a_stop_between_question_and_write_is_cancelled`, `the_note_of_a_question_reads_as_an_ai`, `a_listener_filtered_to_another_conversation_hears_nothing` -> module (module asks `open_for_reports` again after its write; sender kind of the guard's note; event filter).
   - Refusal reasons (advisor M3): tests/refusal_reasons.rs, one row per `Refusal` variant (exhaustive, new variant does not compile without a row), the AI-marked refusal distinct from "invalid" by value and text.
-- [ ] 22.12. Decision refusal reason texts ("used before", "no such call", "marked as AI") are no longer visible through the door (only the class: stale, settled, not-asked, invalid); keep a guard-internal row per reason if the texts matter
+- [x] 23.12. (done: tests/refusal_reasons.rs) Decision refusal reason texts ("used before", "no such call", "marked as AI") are no longer visible through the door (only the class: stale, settled, not-asked, invalid); keep a guard-internal row per reason if the texts matter
 - [ ] 22.12. Switch the guard's clock to fs_types Utc, then G1

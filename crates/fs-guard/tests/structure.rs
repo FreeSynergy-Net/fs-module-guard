@@ -59,30 +59,34 @@ fn nobody_outside_can_build_the_capabilities_or_reach_a_guard_from_a_gate() {
         "the harness itself is broken: {}",
         String::from_utf8_lossy(&fine.stderr)
     );
-    for (code, why) in [
+    for (code, why, expected) in [
         (
             "pub fn f(e: std::sync::Arc<fs_guard::GuardEngine>) { let _ = fs_guard::LocalEnrolment::new(e); }\n",
             "`LocalEnrolment` must come only from `open`",
+            "error[E0624]",
         ),
         (
             "pub fn f() { let _ = fs_guard::GuardEngine { me: std::sync::Weak::new() }; }\n",
             "`GuardEngine` must not be built from outside",
+            "cannot construct `GuardEngine` with struct literal syntax due to private field",
         ),
         (
             "pub async fn f(g: &dyn fs_guard::Gate) { let _ = g.state().await; }\n",
             "a `Gate` must have no `Guard` method",
+            "error[E0599]",
         ),
         (
             "use fs_guard::Gate;\npub async fn f(g: &dyn Gate, c: &fs_guard::Caller, a: &fs_guard::Arguments) { let _ = g.check(c, \"x\", a, fs_module_message_contract::ToolCallRisk::ReadsOnly).await; }\n",
             "`check` must take no risk from a caller",
+            "error[E0061]",
         ),
     ] {
         let refused = check(&dir, &target, code);
         assert!(!refused.status.success(), "{why}");
         let errors = String::from_utf8_lossy(&refused.stderr);
         assert!(
-            errors.contains("error[E") || errors.contains("private field"),
-            "failed for another reason: {errors}"
+            errors.contains(expected),
+            "{why}: failed for another reason than {expected}: {errors}"
         );
     }
 }
