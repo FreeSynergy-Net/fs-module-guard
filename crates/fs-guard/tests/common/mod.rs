@@ -41,9 +41,9 @@ pub fn encrypted() -> OpenOptions {
     OpenOptions::default()
         .with_key_provider(Arc::new(StaticKeyProvider::new(key)))
         .with_owner(fs_objects::PersonRef {
-            id: <fs_types::Reference as fs_types::BasicValue>::parse(OWNER)
+            id: <fs_kernel_types::Reference as fs_kernel_types::BasicValue>::parse(OWNER)
                 .expect("an owner address"),
-            art: fs_types::PersonArt::Person,
+            art: fs_kernel_types::PersonArt::Person,
             abzug: None,
         })
 }
