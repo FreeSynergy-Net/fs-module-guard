@@ -19,7 +19,7 @@ const KINDS: [&str; 7] = [
 ];
 
 fn folder() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn rig() -> (tokio::runtime::Runtime, Rig) {
