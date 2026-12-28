@@ -75,13 +75,13 @@ fn guard_a_bot_or_ai_never_writes_a_guard_kind() {}
 fn guard_a_missing_mode_reads_as_stopped() {}
 
 #[test]
-#[ignore = "H3: guard-log, call and consent are append-only for words; the purge by the forgetting periods (Q35) still removes them (A2 M3)"]
+#[ignore = "H3: guard-log, call and consent are append-only for words; the purge by the forgetting periods (Q35) still removes them"]
 fn guard_log_is_append_only_but_purged_by_the_forgetting_periods() {}
 
 #[test]
-#[ignore = "H4: the guard reads messages' call records as a declared read of another module and never a message body (A2 M1)"]
+#[ignore = "H4: the guard reads messages' call records as a declared read of another module and never a message body"]
 fn guard_reads_no_message_body() {}
 
 #[test]
-#[ignore = "H4: AiGate cannot reach the guard (door down, not installed, unreadable refusal): the AI call is refused with a stable code (A2 M2)"]
+#[ignore = "H4: AiGate cannot reach the guard (door down, not installed, unreadable refusal): the AI call is refused with a stable code"]
 fn guard_unreachable_refuses_the_ai_call_with_a_stable_code() {}
