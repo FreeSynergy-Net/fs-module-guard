@@ -10,5 +10,5 @@ publish = false
 rust-version.workspace = true
 
 [dev-dependencies]
-fs-core-object-kit = { version = "0.9.0", registry = "freesynergy" }
+fs-object-kit = { version = "0.9.0", registry = "freesynergy" }
 tokio = { version = "1", features = ["rt-multi-thread"] }

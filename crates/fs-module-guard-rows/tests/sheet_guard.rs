@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use fs_core_object_kit::Rig;
+use fs_object_kit::Rig;
 
 const T0: i64 = 1_794_823_200_000;
 const KINDS: [&str; 7] = [
@@ -22,10 +22,20 @@ fn folder() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// The stand-in base sheet of the actor kinds (the guard sheet references `Actor`; the real base sheet has no repo yet).
+fn bases() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/base_actors")
+}
+
 fn rig() -> (tokio::runtime::Runtime, Rig) {
     let runtime = tokio::runtime::Runtime::new().expect("a runtime");
     let rig = runtime
-        .block_on(Rig::open(&folder(), 1_000_000, T0))
+        .block_on(Rig::open_with(
+            &folder(),
+            &[bases().as_path()],
+            1_000_000,
+            T0,
+        ))
         .expect("the guard sheet loads and registers on the host");
     (runtime, rig)
 }

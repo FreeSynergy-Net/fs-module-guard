@@ -1,0 +1,21 @@
+format = "fsp/1"
+role = "module"
+# A stand-in base sheet for the rows of the kit itself: one kind `actors` (object `Actor`) that another sheet may reference.
+module = "actors"
+contract = "actors"
+contract_version = "0.1.0"
+scope = "own-contract"
+form_source_level = 2
+provides = ["actors"]
+commands = []
+requires = []
+
+[[kinds]]
+kind = "actors"
+object = "Actor"
+names = "title"
+label = "actors.actor"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "title", basic = "text", required = true, label = "actors.title" },
+]
