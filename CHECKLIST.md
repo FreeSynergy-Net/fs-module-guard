@@ -11,6 +11,6 @@ Idea: the stateful module `guard`, the permanent home of the guard sheet.
 Prepared with the help of an AI assistant (Claude).
 - [ ] H3 MUST: with only `records` and no write rule, the generic create and update reach all seven kinds, so a release, an invitation, the mode or a device key could be written without the device proof. H3 closes every generic write: writes only through the human-only device-proof natives, the append-only kinds create-only through them; rows refuse records create and update on every kind for a person, a bot and an AI seat. No tag, release or package before this is met.
 - [ ] Until H3: no host loads this sheet outside the rows crate; the repo stays off every release set and catalog.
-- [ ] An unknown value of the mode reads as stopped (the native decides).
+- [ ] The guard-mode record is named by its `marker` text (the host names a record by a text field; the mode itself is a choice). An unknown value of the mode reads as stopped (the native decides).
 - [ ] The stand-in `Actor` base sheet in the rows (`tests/base_actors`) goes when the host base sheet lands.
 - [ ] `rust-version` follows the organisation pin.

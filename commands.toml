@@ -95,13 +95,13 @@ field = [
 [[kinds]]
 kind = "guard-mode"
 object = "GuardMode"
-names = "mode"
+names = "marker"
 label = "guard.mode"
 sets = [{ "set" = "records", "version" = 1 }]
 field = [
   { name = "mode", basic = "choice", choices = ["open", "stopped"], required = true, label = "guard.mode-word" },
   { name = "persisted", basic = "flag", label = "guard.persisted" },
-  { name = "marker", basic = "text", label = "guard.marker" },
+  { name = "marker", basic = "text", required = true, label = "guard.marker" },
 ]
 
 # The log: create only (no update), no secrets, refused attempts are not logged. The forgetting periods still purge it.
