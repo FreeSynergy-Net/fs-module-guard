@@ -1,0 +1,120 @@
+# Source of the Guard module's sheet (the state of the AI guard on the object host): the seven kinds of CUT-guard-state-sheet (A2 row 12629).
+# Every kind has ONLY the word set `records` (create, update, get, list): no `records.trash`, no `records.versions`, so no delete, no restore and no undo
+# word exists for the guard's state. The append-only kinds (`guard-log`, and with H3 `call`, `consent`) will also refuse `update` through the host's `absent` policy (C2, fs-core-object c2-trash-1 7c12759a; the key is added when that head lands). The words that change this state are human-only words with a
+# device proof checked by the native before the write (heads H3, H4); H1 is the shape and the rows that name what is still missing.
+# No secrets are fields: only public keys, digests, never arguments, proofs or nonces.
+format = "fsp/1"
+role = "module"
+module = "guard"
+contract = "guard"
+contract_version = "0.1.0"
+scope = "own-contract"
+form_source_level = 2
+provides = ["guard"]
+commands = []
+requires = [{ "module" = "messages", "required" = true, "at_least" = "0.1.0" }]
+
+# A person's device key: public only.
+[[kinds]]
+kind = "device-key"
+object = "DeviceKey"
+names = "person"
+label = "guard.device-key"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "person", basic = "reference", target = "Actor", required = true, label = "guard.person" },
+  { name = "keyType", basic = "text", required = true, label = "guard.key-type" },
+  { name = "publicKey", basic = "text", required = true, label = "guard.public-key" },
+]
+
+# Who invited an AI seat, and so whose decision counts.
+[[kinds]]
+kind = "invitation"
+object = "Invitation"
+names = "participant"
+label = "guard.invitation"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "participant", basic = "text", required = true, label = "guard.participant" },
+  { name = "by", basic = "reference", target = "Actor", required = true, label = "guard.by" },
+  { name = "at", basic = "dateTime", required = true, label = "guard.at" },
+  { name = "pausedUntil", basic = "dateTime", label = "guard.paused-until" },
+  { name = "askedSince", basic = "dateTime", label = "guard.asked-since" },
+  { name = "asked", basic = "integer", label = "guard.asked" },
+]
+
+# What a person released for an AI seat: one risk class in one program. Written only by the release word with a device proof.
+[[kinds]]
+kind = "release"
+object = "Release"
+names = "participant"
+label = "guard.release"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "participant", basic = "text", required = true, label = "guard.participant" },
+  { name = "program", basic = "text", required = true, label = "guard.program" },
+  { name = "risk", basic = "text", required = true, label = "guard.risk" },
+  { name = "by", basic = "reference", target = "Actor", required = true, label = "guard.by" },
+  { name = "at", basic = "dateTime", required = true, label = "guard.at" },
+]
+
+# What the engine knows about one call: the DIGEST of the arguments, never the arguments. `digest` and `used` are computed by the native, never by a caller.
+[[kinds]]
+kind = "call"
+object = "GuardCall"
+names = "callId"
+label = "guard.call"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "callId", basic = "text", required = true, read_only = true, label = "guard.call-id" },
+  { name = "caller", basic = "text", required = true, read_only = true, label = "guard.caller" },
+  { name = "capability", basic = "text", required = true, read_only = true, label = "guard.capability" },
+  { name = "digest", basic = "text", required = true, read_only = true, label = "guard.digest" },
+  { name = "hasInput", basic = "text", read_only = true, label = "guard.has-input" },
+  { name = "revision", basic = "integer", read_only = true, label = "guard.revision" },
+  { name = "stage", basic = "text", read_only = true, label = "guard.stage" },
+  { name = "used", basic = "text", read_only = true, label = "guard.used" },
+]
+
+# The agreement of the people before an AI joins a conversation (the pure state machine `Consent` stays a native; the sheet holds its result).
+[[kinds]]
+kind = "consent"
+object = "GuardConsent"
+names = "conversation"
+label = "guard.consent"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "conversation", basic = "text", required = true, label = "guard.conversation" },
+  { name = "participant", basic = "text", required = true, label = "guard.participant" },
+  { name = "state", basic = "text", required = true, label = "guard.state" },
+  { name = "history", basic = "multilineText", label = "guard.history" },
+]
+
+# ONE record: running or stopped. A missing or unreadable record reads as STOPPED (the native decides; the host has no read for it yet).
+[[kinds]]
+kind = "guard-mode"
+object = "GuardMode"
+names = "mode"
+label = "guard.mode"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "mode", basic = "text", required = true, label = "guard.mode-word" },
+  { name = "persisted", basic = "text", label = "guard.persisted" },
+  { name = "marker", basic = "text", label = "guard.marker" },
+]
+
+# The log: create only (no update), no secrets, refused attempts are not logged. The forgetting periods still purge it.
+[[kinds]]
+kind = "guard-log"
+object = "GuardLog"
+names = "event"
+label = "guard.log"
+sets = [{ "set" = "records", "version" = 1 }]
+field = [
+  { name = "event", basic = "text", required = true, label = "guard.event" },
+  { name = "actor", basic = "text", required = true, label = "guard.actor" },
+  { name = "at", basic = "dateTime", label = "guard.at" },
+  { name = "profile", basic = "text", label = "guard.profile" },
+  { name = "risk", basic = "text", label = "guard.risk" },
+  { name = "program", basic = "text", label = "guard.program" },
+]
