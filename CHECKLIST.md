@@ -14,3 +14,4 @@ Prepared with the help of an AI assistant (Claude).
 - [ ] The guard-mode record is named by its `marker` text (the host names a record by a text field; the mode itself is a choice). An unknown value of the mode reads as stopped (the native decides).
 - [ ] The stand-in `Actor` base sheet in the rows (`tests/base_actors`) goes when the host base sheet lands.
 - [ ] `rust-version` follows the organisation pin.
+- [ ] H3: `device-key.person`, `invitation.by` and `release.by` (and any approval or consent field) decide whose key or decision counts, so they target the exact person kind, never the base `Actor` (any module may extend `Actor`).
