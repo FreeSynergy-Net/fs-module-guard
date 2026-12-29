@@ -62,6 +62,59 @@ fn locate<'a>(
         })
 }
 
+/// The challenge is consumed by an update under the revision read: a second call over it finds the revision moved.
+fn use_challenge(
+    challenge: &[u8],
+    records: &[(&'static str, RecordRow)],
+    now: i64,
+) -> Result<ModuleWrite, GlueFault> {
+    let hex = hex_of(challenge);
+    let row = records
+        .iter()
+        .filter(|(k, _)| *k == "Challenge")
+        .map(|(_, row)| row)
+        .find(|row| field(row, "value") == Some(hex.as_str()))
+        .ok_or(GlueFault::Changed)?;
+    Ok(ModuleWrite::Update {
+        kind: "Challenge".to_owned(),
+        id: row.id,
+        expect: row.revision,
+        fields: vec![("used-at".to_owned(), now.to_string())],
+    })
+}
+
+/// The mode record: an update of the one that exists, or its first creation.
+fn set_mode(mode: Mode, by: &str, records: &[(&'static str, RecordRow)]) -> ModuleWrite {
+    let word = if mode == Mode::Open {
+        "open"
+    } else {
+        "stopped"
+    };
+    let stopped_by = if mode == Mode::Open {
+        String::new()
+    } else {
+        by.to_owned()
+    };
+    let fields = vec![
+        ("mode".to_owned(), word.to_owned()),
+        ("stopped-by".to_owned(), stopped_by),
+    ];
+    if let Some((_, row)) = records.iter().find(|(k, _)| *k == "GuardMode") {
+        return ModuleWrite::Update {
+            kind: "GuardMode".to_owned(),
+            id: row.id,
+            expect: row.revision,
+            fields,
+        };
+    }
+    let mut all = fields;
+    all.push(("marker".to_owned(), "guard".to_owned()));
+    ModuleWrite::Create {
+        kind: "GuardMode".to_owned(),
+        fields: all,
+    }
+}
+
 /// The units of host writes of `plan`, plus the log row of the word.
 ///
 /// # Errors
@@ -84,22 +137,7 @@ pub(crate) fn to_writes(
                     ("expires-at".to_owned(), expires_at.to_string()),
                 ],
             }),
-            Write::UseChallenge(challenge) => {
-                // The challenge is consumed by an update under the revision read: a second call over it finds the revision moved.
-                let hex = hex_of(challenge);
-                let row = records
-                    .iter()
-                    .filter(|(k, _)| *k == "Challenge")
-                    .map(|(_, row)| row)
-                    .find(|row| field(row, "value") == Some(hex.as_str()))
-                    .ok_or(GlueFault::Changed)?;
-                out.push(ModuleWrite::Update {
-                    kind: "Challenge".to_owned(),
-                    id: row.id,
-                    expect: row.revision,
-                    fields: vec![("used-at".to_owned(), now.to_string())],
-                });
-            }
+            Write::UseChallenge(challenge) => out.push(use_challenge(challenge, records, now)?),
             Write::Create { kind, fields } => {
                 let mut mapped = Vec::new();
                 for field in fields {
@@ -136,37 +174,7 @@ pub(crate) fn to_writes(
                     fields: vec![("stage".to_owned(), (*stage).to_owned())],
                 });
             }
-            Write::SetMode(mode, by) => {
-                let word = if *mode == Mode::Open {
-                    "open"
-                } else {
-                    "stopped"
-                };
-                let stopped_by = if *mode == Mode::Open {
-                    String::new()
-                } else {
-                    by.clone()
-                };
-                let fields = vec![
-                    ("mode".to_owned(), word.to_owned()),
-                    ("stopped-by".to_owned(), stopped_by),
-                ];
-                if let Some((_, row)) = records.iter().find(|(k, _)| *k == "GuardMode") {
-                    out.push(ModuleWrite::Update {
-                        kind: "GuardMode".to_owned(),
-                        id: row.id,
-                        expect: row.revision,
-                        fields,
-                    });
-                } else {
-                    let mut all = fields;
-                    all.push(("marker".to_owned(), "guard".to_owned()));
-                    out.push(ModuleWrite::Create {
-                        kind: "GuardMode".to_owned(),
-                        fields: all,
-                    });
-                }
-            }
+            Write::SetMode(mode, by) => out.push(set_mode(*mode, by, records)),
         }
     }
     out.push(ModuleWrite::Create {
