@@ -36,7 +36,7 @@ fn key_ok(key: &str) -> bool {
 ///
 /// # Errors
 /// [`WordFault::AlreadyInvited`].
-pub fn invite(
+pub(crate) fn invite(
     s: &Snapshot,
     proof: &Proven,
     participant: &str,
@@ -66,7 +66,7 @@ pub fn invite(
 ///
 /// # Errors
 /// [`WordFault::NotInvited`].
-pub fn uninvite(
+pub(crate) fn uninvite(
     s: &Snapshot,
     proof: &Proven,
     participant: &str,
@@ -102,7 +102,7 @@ pub fn uninvite(
 ///
 /// # Errors
 /// [`WordFault::Stopped`], [`WordFault::RiskInvalid`], [`WordFault::NotInvited`], [`WordFault::AlreadyReleased`].
-pub fn release(
+pub(crate) fn release(
     s: &Snapshot,
     proof: &Proven,
     who: (&str, &str, &str),
@@ -148,7 +148,7 @@ pub fn release(
 ///
 /// # Errors
 /// [`WordFault::NotReleased`].
-pub fn revoke(
+pub(crate) fn revoke(
     s: &Snapshot,
     proof: &Proven,
     who: (&str, &str, &str),
@@ -171,7 +171,7 @@ pub fn revoke(
 ///
 /// # Errors
 /// [`WordFault::NotReleased`] when nobody holds one.
-pub fn revoke_program(
+pub(crate) fn revoke_program(
     s: &Snapshot,
     proof: &Proven,
     program: &str,
@@ -196,9 +196,17 @@ pub fn revoke_program(
 ///
 /// # Errors
 /// [`WordFault::ModeUnchanged`].
-pub fn set_mode(s: &Snapshot, _: &Proven, to: Mode) -> Result<Plan, WordFault> {
+pub(crate) fn set_mode(s: &Snapshot, proof: &Proven, to: Mode) -> Result<Plan, WordFault> {
     if s.mode == to {
         return Err(WordFault::ModeUnchanged);
+    }
+    // An emergency stop that any other person could undo protects nothing: only the person who stopped reopens.
+    if to == Mode::Open
+        && s.stopped_by
+            .as_deref()
+            .is_some_and(|by| by != proof.person())
+    {
+        return Err(WordFault::NotYours);
     }
     let event = if to == Mode::Open {
         "reopened"
@@ -206,7 +214,7 @@ pub fn set_mode(s: &Snapshot, _: &Proven, to: Mode) -> Result<Plan, WordFault> {
         "stopped"
     };
     Ok(Plan {
-        writes: vec![Write::SetMode(to)],
+        writes: vec![Write::SetMode(to, proof.person().to_owned())],
         event,
     })
 }
@@ -216,7 +224,7 @@ pub fn set_mode(s: &Snapshot, _: &Proven, to: Mode) -> Result<Plan, WordFault> {
 ///
 /// # Errors
 /// [`WordFault::KeyInvalid`], [`WordFault::KeyKnown`].
-pub fn enrol(
+pub(crate) fn enrol(
     s: &Snapshot,
     proof: &Proven,
     check: &dyn DeviceCheck,
@@ -246,7 +254,12 @@ pub fn enrol(
 ///
 /// # Errors
 /// [`WordFault::KeyUnknown`], [`WordFault::LastDevice`].
-pub fn remove_device(s: &Snapshot, proof: &Proven, key: &str, now: i64) -> Result<Plan, WordFault> {
+pub(crate) fn remove_device(
+    s: &Snapshot,
+    proof: &Proven,
+    key: &str,
+    now: i64,
+) -> Result<Plan, WordFault> {
     let person = proof.person();
     let mine = |d: &&Device| d.person == person && counts(d.ended_at);
     if !s.devices.iter().filter(mine).any(|d| d.public_key == key) {

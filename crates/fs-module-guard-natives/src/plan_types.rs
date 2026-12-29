@@ -55,6 +55,10 @@ pub struct Snapshot {
     pub releases: Vec<Release>,
     /// Every device key, ended ones included.
     pub devices: Vec<Device>,
+    /// The person who stopped the guard (the mode record's `by`), if the mode is stopped by a person's word.
+    pub stopped_by: Option<String>,
+    /// The challenges that a plan used already (a signature over one is never taken twice).
+    pub used_challenges: Vec<Vec<u8>>,
 }
 
 /// One write of a plan, to be applied by the glue through the host's module words.
@@ -76,8 +80,10 @@ pub enum Write {
         /// The value of `endedAt`.
         at: i64,
     },
-    /// The mode record.
-    SetMode(Mode),
+    /// The mode record: the new mode and the person who set it.
+    SetMode(Mode, String),
+    /// The challenge of the call is used: recorded in the same unit as the other writes, so a replay finds it.
+    UseChallenge(Vec<u8>),
 }
 
 /// What a word does: its writes and the event it leaves in the log.
@@ -95,6 +101,10 @@ pub struct Plan {
 pub enum WordFault {
     /// No proof of a device of this person: the key is no active device of the person, or the signature does not verify.
     ProofMissing,
+    /// The challenge of the signed call was used before: a replay.
+    ChallengeUsed,
+    /// The proof was made for another word or other arguments.
+    WrongCall,
     /// The seat is invited already.
     AlreadyInvited,
     /// The seat holds no invitation.
@@ -127,6 +137,8 @@ impl WordFault {
     pub const fn code(self) -> &'static str {
         match self {
             Self::ProofMissing => "guard-proof-missing",
+            Self::ChallengeUsed => "guard-challenge-used",
+            Self::WrongCall => "guard-proof-other-call",
             Self::AlreadyInvited => "guard-already-invited",
             Self::NotInvited => "guard-not-invited",
             Self::NotYours => "guard-not-yours",

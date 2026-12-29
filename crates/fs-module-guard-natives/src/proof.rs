@@ -17,16 +17,38 @@ pub trait DeviceCheck {
     fn is_key(&self, public_key: &str) -> bool;
 }
 
-/// The signed call as the door of the guard hands it over: who claims to act, with which device key, over which message.
+/// The bytes a device signs for ONE call: the word, its arguments and a one-time challenge, each part prefixed with its length so no two
+/// calls share bytes. The glue never takes the message from the caller: it builds it with this function from what it parsed.
+#[must_use]
+pub fn call_message(word: &str, args: &[(&str, &str)], challenge: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut part = |bytes: &[u8]| {
+        out.extend_from_slice(&u32::try_from(bytes.len()).unwrap_or(u32::MAX).to_be_bytes());
+        out.extend_from_slice(bytes);
+    };
+    part(word.as_bytes());
+    for (name, value) in args {
+        part(name.as_bytes());
+        part(value.as_bytes());
+    }
+    part(challenge);
+    out
+}
+
+/// The signed call as the glue hands it over: who the DOOR says acts, with which device key, which word and arguments, which challenge.
 #[derive(Clone, Copy, Debug)]
 pub struct SignedCall<'a> {
-    /// The person (the canonical reference text).
+    /// The person of the door's stamp (never a claim of the caller).
     pub person: &'a str,
     /// The device key that signed.
     pub public_key: &'a str,
-    /// The signed bytes: the digest of the call (its capability, arguments and challenge).
-    pub message: &'a [u8],
-    /// The signature.
+    /// The word.
+    pub word: &'a str,
+    /// Its arguments, in the order the word defines.
+    pub args: &'a [(&'a str, &'a str)],
+    /// The one-time challenge the guard issued.
+    pub challenge: &'a [u8],
+    /// The signature over [`call_message`].
     pub signature: &'a [u8],
 }
 
@@ -35,6 +57,8 @@ pub struct SignedCall<'a> {
 pub struct Proven {
     person: String,
     public_key: String,
+    message: Vec<u8>,
+    challenge: Vec<u8>,
 }
 
 impl Proven {
@@ -48,6 +72,24 @@ impl Proven {
     #[must_use]
     pub fn public_key(&self) -> &str {
         &self.public_key
+    }
+
+    /// The one-time challenge of the call.
+    #[must_use]
+    pub fn challenge(&self) -> &[u8] {
+        &self.challenge
+    }
+
+    /// Whether the witness was made for exactly this word with exactly these arguments.
+    ///
+    /// # Errors
+    /// [`WordFault::WrongCall`] for another word or other arguments.
+    pub fn require(&self, word: &str, args: &[(&str, &str)]) -> Result<(), WordFault> {
+        if call_message(word, args, &self.challenge) == self.message {
+            Ok(())
+        } else {
+            Err(WordFault::WrongCall)
+        }
     }
 }
 
@@ -65,11 +107,17 @@ pub fn prove(
             && d.public_key == call.public_key
             && standing(d.ended_at) == Standing::Active
     });
-    if !active || !check.verify(call.public_key, call.message, call.signature) {
+    if s.used_challenges.iter().any(|c| c == call.challenge) {
+        return Err(WordFault::ChallengeUsed);
+    }
+    let message = call_message(call.word, call.args, call.challenge);
+    if !active || !check.verify(call.public_key, &message, call.signature) {
         return Err(WordFault::ProofMissing);
     }
     Ok(Proven {
         person: call.person.to_owned(),
         public_key: call.public_key.to_owned(),
+        message,
+        challenge: call.challenge.to_vec(),
     })
 }
