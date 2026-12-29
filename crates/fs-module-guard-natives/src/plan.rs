@@ -4,7 +4,7 @@
 //! Pattern: Command planner.
 
 use crate::plan_types::{Device, Plan, RISKS, Release, Snapshot, WordFault, Write};
-use crate::proof::Proven;
+use crate::proof::{DeviceCheck, Proven};
 use crate::{Mode, Standing, end, standing};
 
 fn counts(ended_at: Option<i64>) -> bool {
@@ -66,13 +66,19 @@ pub fn invite(
 ///
 /// # Errors
 /// [`WordFault::NotInvited`].
-pub fn uninvite(s: &Snapshot, _: &Proven, participant: &str, now: i64) -> Result<Plan, WordFault> {
-    if !s
+pub fn uninvite(
+    s: &Snapshot,
+    proof: &Proven,
+    participant: &str,
+    now: i64,
+) -> Result<Plan, WordFault> {
+    let invitation = s
         .invitations
         .iter()
-        .any(|i| i.participant == participant && counts(i.ended_at))
-    {
-        return Err(WordFault::NotInvited);
+        .find(|i| i.participant == participant && counts(i.ended_at))
+        .ok_or(WordFault::NotInvited)?;
+    if invitation.by != proof.person() {
+        return Err(WordFault::NotYours);
     }
     let mut writes = vec![ending(
         "invitation",
@@ -109,12 +115,13 @@ pub fn release(
     if !RISKS.contains(&risk) {
         return Err(WordFault::RiskInvalid);
     }
-    if !s
+    let invitation = s
         .invitations
         .iter()
-        .any(|i| i.participant == participant && counts(i.ended_at))
-    {
-        return Err(WordFault::NotInvited);
+        .find(|i| i.participant == participant && counts(i.ended_at))
+        .ok_or(WordFault::NotInvited)?;
+    if invitation.by != proof.person() {
+        return Err(WordFault::NotYours);
     }
     if s.releases.iter().any(|r| {
         r.participant == participant && r.program == program && r.risk == risk && counts(r.ended_at)
@@ -143,7 +150,7 @@ pub fn release(
 /// [`WordFault::NotReleased`].
 pub fn revoke(
     s: &Snapshot,
-    _: &Proven,
+    proof: &Proven,
     who: (&str, &str, &str),
     now: i64,
 ) -> Result<Plan, WordFault> {
@@ -151,26 +158,29 @@ pub fn revoke(
         (r.participant.as_str(), r.program.as_str(), r.risk.as_str()) == who && counts(r.ended_at)
     });
     let r = hit.ok_or(WordFault::NotReleased)?;
+    if r.by != proof.person() {
+        return Err(WordFault::NotYours);
+    }
     Ok(Plan {
         writes: vec![ending("release", release_select(r), now)],
         event: "revoked",
     })
 }
 
-/// `revoke-program`: ends every active release of a program, whoever holds it.
+/// `revoke-program`: ends every active release of a program that the proven person made (a release of another person is theirs to take back).
 ///
 /// # Errors
 /// [`WordFault::NotReleased`] when nobody holds one.
 pub fn revoke_program(
     s: &Snapshot,
-    _: &Proven,
+    proof: &Proven,
     program: &str,
     now: i64,
 ) -> Result<Plan, WordFault> {
     let writes: Vec<Write> = s
         .releases
         .iter()
-        .filter(|r| r.program == program && counts(r.ended_at))
+        .filter(|r| r.program == program && r.by == proof.person() && counts(r.ended_at))
         .map(|r| ending("release", release_select(r), now))
         .collect();
     if writes.is_empty() {
@@ -206,8 +216,13 @@ pub fn set_mode(s: &Snapshot, _: &Proven, to: Mode) -> Result<Plan, WordFault> {
 ///
 /// # Errors
 /// [`WordFault::KeyInvalid`], [`WordFault::KeyKnown`].
-pub fn enrol(s: &Snapshot, proof: &Proven, key: &str) -> Result<Plan, WordFault> {
-    if !key_ok(key) {
+pub fn enrol(
+    s: &Snapshot,
+    proof: &Proven,
+    check: &dyn DeviceCheck,
+    key: &str,
+) -> Result<Plan, WordFault> {
+    if !key_ok(key) || !check.is_key(key) {
         return Err(WordFault::KeyInvalid);
     }
     if s.devices.iter().any(|d| d.public_key == key) {

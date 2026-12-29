@@ -12,6 +12,8 @@ pub const RISKS: [&str; 2] = ["reads-only", "changes"];
 pub struct Invitation {
     /// The AI seat.
     pub participant: String,
+    /// The person who invited the seat (the canonical reference text): only they decide about the seat.
+    pub by: String,
     /// `endedAt`, if any.
     pub ended_at: Option<i64>,
 }
@@ -25,6 +27,8 @@ pub struct Release {
     pub program: String,
     /// The released risk class.
     pub risk: String,
+    /// The person who released it: only they take it back.
+    pub by: String,
     /// `endedAt`, if any.
     pub ended_at: Option<i64>,
 }
@@ -95,6 +99,8 @@ pub enum WordFault {
     AlreadyInvited,
     /// The seat holds no invitation.
     NotInvited,
+    /// The record belongs to another person's decision: only the person who invited a seat or released a risk decides about it.
+    NotYours,
     /// A risk class a person may not release.
     RiskInvalid,
     /// The guard is stopped.
@@ -123,6 +129,7 @@ impl WordFault {
             Self::ProofMissing => "guard-proof-missing",
             Self::AlreadyInvited => "guard-already-invited",
             Self::NotInvited => "guard-not-invited",
+            Self::NotYours => "guard-not-yours",
             Self::RiskInvalid => "guard-risk-invalid",
             Self::Stopped => "guard-stopped",
             Self::AlreadyReleased => "guard-already-released",

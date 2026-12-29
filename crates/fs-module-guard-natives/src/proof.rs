@@ -12,6 +12,9 @@ use crate::standing;
 pub trait DeviceCheck {
     /// Whether `signature` is the signature of `message` under the public key `public_key` (64 lower-case hex characters).
     fn verify(&self, public_key: &str, message: &[u8], signature: &[u8]) -> bool;
+
+    /// Whether `public_key` decodes to a point of the curve (a key that can never verify is refused at enrol).
+    fn is_key(&self, public_key: &str) -> bool;
 }
 
 /// The signed call as the door of the guard hands it over: who claims to act, with which device key, over which message.

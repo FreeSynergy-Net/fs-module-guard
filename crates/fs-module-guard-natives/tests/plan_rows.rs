@@ -21,6 +21,10 @@ impl DeviceCheck for Fake {
     fn verify(&self, _: &str, _: &[u8], signature: &[u8]) -> bool {
         signature == b"ok"
     }
+
+    fn is_key(&self, public_key: &str) -> bool {
+        !public_key.starts_with("dddd")
+    }
 }
 
 fn device(person: &str, key: &str, ended: Option<i64>) -> Device {
@@ -54,6 +58,7 @@ fn proof(s: &Snapshot, person: &str, key: &str) -> Proven {
 fn invited(seat: &str, ended: Option<i64>) -> Invitation {
     Invitation {
         participant: seat.into(),
+        by: ALICE.into(),
         ended_at: ended,
     }
 }
@@ -63,6 +68,7 @@ fn released(seat: &str, program: &str, risk: &str, ended: Option<i64>) -> Releas
         participant: seat.into(),
         program: program.into(),
         risk: risk.into(),
+        by: ALICE.into(),
         ended_at: ended,
     }
 }
@@ -240,21 +246,33 @@ fn enrol_takes_a_new_well_formed_key_for_the_person_of_the_proof_and_never_a_key
  {
     let mut s = state();
     let p = proof(&s, ALICE, KEY_A);
-    assert_eq!(enrol(&s, &p, "short").unwrap_err(), WordFault::KeyInvalid);
     assert_eq!(
-        enrol(&s, &p, &KEY_C.to_uppercase()).unwrap_err(),
+        enrol(&s, &p, &Fake, "short").unwrap_err(),
         WordFault::KeyInvalid
     );
-    let plan = enrol(&s, &p, KEY_C).unwrap();
+    assert_eq!(
+        enrol(&s, &p, &Fake, &KEY_C.to_uppercase()).unwrap_err(),
+        WordFault::KeyInvalid
+    );
+    let plan = enrol(&s, &p, &Fake, KEY_C).unwrap();
     let Write::Create { fields, .. } = &plan.writes[0] else {
         panic!("a create")
     };
     assert!(fields.contains(&("person", ALICE.to_owned())));
-    assert_eq!(enrol(&s, &p, KEY_A).unwrap_err(), WordFault::KeyKnown);
+    assert_eq!(
+        enrol(&s, &p, &Fake, KEY_A).unwrap_err(),
+        WordFault::KeyKnown
+    );
     // Bob's key is Bob's: Alice cannot take it, and an ended key never comes back.
-    assert_eq!(enrol(&s, &p, KEY_B).unwrap_err(), WordFault::KeyKnown);
+    assert_eq!(
+        enrol(&s, &p, &Fake, KEY_B).unwrap_err(),
+        WordFault::KeyKnown
+    );
     s.devices.push(device(ALICE, KEY_C, Some(NOW - 1)));
-    assert_eq!(enrol(&s, &p, KEY_C).unwrap_err(), WordFault::KeyKnown);
+    assert_eq!(
+        enrol(&s, &p, &Fake, KEY_C).unwrap_err(),
+        WordFault::KeyKnown
+    );
 }
 
 #[test]
@@ -280,4 +298,64 @@ fn remove_device_ends_one_key_of_the_signing_person_and_never_the_last_one() {
             ..
         }]
     ));
+}
+
+#[test]
+fn nobody_ends_or_extends_what_another_person_decided() {
+    let mut s = state();
+    s.invitations.push(invited("seat-1", None));
+    s.releases = vec![
+        released("seat-1", "notes", "reads-only", None),
+        Release {
+            by: BOB.into(),
+            ..released("seat-1", "mail", "reads-only", None)
+        },
+    ];
+    let bob = proof(&s, BOB, KEY_B);
+    let alice = proof(&s, ALICE, KEY_A);
+    // Bob did not invite seat-1: he can neither take the invitation back nor release for it.
+    assert_eq!(
+        uninvite(&s, &bob, "seat-1", NOW).unwrap_err(),
+        WordFault::NotYours
+    );
+    assert_eq!(
+        release(&s, &bob, ("seat-1", "files", "reads-only"), NOW).unwrap_err(),
+        WordFault::NotYours
+    );
+    // Bob can take back only what he released himself.
+    assert_eq!(
+        revoke(&s, &bob, ("seat-1", "notes", "reads-only"), NOW).unwrap_err(),
+        WordFault::NotYours
+    );
+    assert_eq!(
+        revoke(&s, &bob, ("seat-1", "mail", "reads-only"), NOW)
+            .unwrap()
+            .writes
+            .len(),
+        1
+    );
+    // revoke-program touches only the releases of the proven person.
+    assert_eq!(
+        revoke_program(&s, &alice, "mail", NOW).unwrap_err(),
+        WordFault::NotReleased
+    );
+    assert_eq!(
+        revoke_program(&s, &bob, "mail", NOW).unwrap().writes.len(),
+        1
+    );
+    assert_eq!(
+        revoke_program(&s, &bob, "notes", NOW).unwrap_err(),
+        WordFault::NotReleased
+    );
+}
+
+#[test]
+fn enrol_refuses_a_key_that_is_no_point_of_the_curve() {
+    let s = state();
+    let p = proof(&s, ALICE, KEY_A);
+    let dead = "d".repeat(64);
+    assert_eq!(
+        enrol(&s, &p, &Fake, &dead).unwrap_err(),
+        WordFault::KeyInvalid
+    );
 }
