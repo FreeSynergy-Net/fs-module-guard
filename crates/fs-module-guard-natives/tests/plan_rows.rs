@@ -4,9 +4,9 @@
 //! arguments and one challenge.
 
 use fs_module_guard_natives::{
-    Device, DeviceCheck, Invitation, Mode, Plan, Release, SignedCall, Snapshot, WordFault, Write,
-    call_message, enrol, invite, prove, release, remove_device, revoke, revoke_program, set_mode,
-    uninvite,
+    DOMAIN, Device, DeviceCheck, Invitation, MIN_CHALLENGE, Mode, Plan, Release, SignedCall,
+    Snapshot, WordFault, Write, call_message, enrol, invite, prove, release, remove_device, revoke,
+    revoke_program, set_mode, uninvite,
 };
 
 const NOW: i64 = 1_794_823_200_000;
@@ -17,7 +17,7 @@ const ALICE: &str = "person-alice";
 const BOB: &str = "person-bob";
 const A: (&str, &str) = (ALICE, KEY_A);
 const B: (&str, &str) = (BOB, KEY_B);
-const CHALLENGE: &[u8] = b"challenge-1";
+const CHALLENGE: &[u8] = b"challenge-0123456789";
 
 /// A stand-in for the ed25519 check: a signature is good when it is the message itself.
 struct Fake;
@@ -434,7 +434,35 @@ fn only_the_person_who_stopped_the_guard_reopens_it() {
         mode: Mode::Stopped,
         ..state()
     };
-    assert!(mode(&failed, B, Mode::Open).is_ok());
+    assert_eq!(
+        mode(&failed, B, Mode::Open).unwrap().event,
+        "reopened-without-stopper"
+    );
     // Anyone with a device may stop.
     assert!(mode(&state(), B, Mode::Stopped).is_ok());
+}
+
+#[test]
+fn a_signed_message_starts_with_the_domain_and_a_short_challenge_is_refused() {
+    let message = call_message("guard.stop", &[], CHALLENGE);
+    let domain = u32::try_from(DOMAIN.len()).unwrap().to_be_bytes();
+    assert_eq!(&message[..4], &domain);
+    assert_eq!(&message[4..4 + DOMAIN.len()], DOMAIN.as_bytes());
+    let s = state();
+    let short = b"too-short";
+    let signature = call_message("guard.stop", &[], short);
+    let refused = prove(
+        &s,
+        &Fake,
+        &SignedCall {
+            person: ALICE,
+            public_key: KEY_A,
+            word: "guard.stop",
+            args: &[],
+            challenge: short,
+            signature: &signature,
+        },
+    );
+    assert_eq!(refused.unwrap_err(), WordFault::ChallengeShort);
+    assert!(short.len() < MIN_CHALLENGE);
 }

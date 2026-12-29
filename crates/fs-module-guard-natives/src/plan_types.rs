@@ -103,6 +103,8 @@ pub enum WordFault {
     ProofMissing,
     /// The challenge of the signed call was used before: a replay.
     ChallengeUsed,
+    /// The challenge is shorter than the guard takes.
+    ChallengeShort,
     /// The proof was made for another word or other arguments.
     WrongCall,
     /// The seat is invited already.
@@ -138,6 +140,7 @@ impl WordFault {
         match self {
             Self::ProofMissing => "guard-proof-missing",
             Self::ChallengeUsed => "guard-challenge-used",
+            Self::ChallengeShort => "guard-challenge-short",
             Self::WrongCall => "guard-proof-other-call",
             Self::AlreadyInvited => "guard-already-invited",
             Self::NotInvited => "guard-not-invited",

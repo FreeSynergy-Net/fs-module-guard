@@ -19,4 +19,4 @@ pub use plan_bound::{
     enrol, invite, release, remove_device, revoke, revoke_program, set_mode, uninvite,
 };
 pub use plan_types::{Device, Invitation, Plan, RISKS, Release, Snapshot, WordFault, Write};
-pub use proof::{DeviceCheck, Proven, SignedCall, call_message, prove};
+pub use proof::{DOMAIN, DeviceCheck, MIN_CHALLENGE, Proven, SignedCall, call_message, prove};

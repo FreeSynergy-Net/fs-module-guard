@@ -208,10 +208,11 @@ pub(crate) fn set_mode(s: &Snapshot, proof: &Proven, to: Mode) -> Result<Plan, W
     {
         return Err(WordFault::NotYours);
     }
-    let event = if to == Mode::Open {
-        "reopened"
-    } else {
-        "stopped"
+    // A stop that no person's record names (a fail-closed read) may be reopened by anyone with a device; the log says so.
+    let event = match (to, &s.stopped_by) {
+        (Mode::Open, None) => "reopened-without-stopper",
+        (Mode::Open, Some(_)) => "reopened",
+        _ => "stopped",
     };
     Ok(Plan {
         writes: vec![Write::SetMode(to, proof.person().to_owned())],

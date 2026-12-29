@@ -17,6 +17,12 @@ pub trait DeviceCheck {
     fn is_key(&self, public_key: &str) -> bool;
 }
 
+/// The first part of every signed message: a signature that a device made for another protocol never counts as a guard call.
+pub const DOMAIN: &str = "fs-guard-call-v1";
+
+/// The shortest challenge the guard takes (a one-time value that cannot be guessed).
+pub const MIN_CHALLENGE: usize = 16;
+
 /// The bytes a device signs for ONE call: the word, its arguments and a one-time challenge, each part prefixed with its length so no two
 /// calls share bytes. The glue never takes the message from the caller: it builds it with this function from what it parsed.
 #[must_use]
@@ -26,6 +32,7 @@ pub fn call_message(word: &str, args: &[(&str, &str)], challenge: &[u8]) -> Vec<
         out.extend_from_slice(&u32::try_from(bytes.len()).unwrap_or(u32::MAX).to_be_bytes());
         out.extend_from_slice(bytes);
     };
+    part(DOMAIN.as_bytes());
     part(word.as_bytes());
     for (name, value) in args {
         part(name.as_bytes());
@@ -107,6 +114,9 @@ pub fn prove(
             && d.public_key == call.public_key
             && standing(d.ended_at) == Standing::Active
     });
+    if call.challenge.len() < MIN_CHALLENGE {
+        return Err(WordFault::ChallengeShort);
+    }
     if s.used_challenges.iter().any(|c| c == call.challenge) {
         return Err(WordFault::ChallengeUsed);
     }
