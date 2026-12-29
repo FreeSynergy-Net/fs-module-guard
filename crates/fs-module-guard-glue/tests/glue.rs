@@ -335,6 +335,8 @@ async fn every_word_that_writes_a_word_written_column_is_accepted_by_the_host() 
         ("risk", "reads-only"),
     ];
     let steps: Vec<(&str, Vec<(&str, &str)>)> = vec![
+        // No mode record means stopped (the safe default): the first word opens the guard, the later stop and reopen end and reuse that record.
+        ("guard.reopen", vec![]),
         ("guard.invite", vec![("participant", "seat-1")]),
         ("guard.release", release.to_vec()),
         ("guard.revoke", release.to_vec()),
