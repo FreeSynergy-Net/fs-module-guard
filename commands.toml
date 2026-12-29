@@ -1,6 +1,6 @@
 # Source of the Guard module's sheet (the state of the AI guard on the object host): seven kinds.
-# Every kind has ONLY the word set `records` (create, update, get, list): no `records.trash`, no `records.versions`, so no delete, no restore and no undo
-# word exists for the guard's state. The append-only kinds (`guard-log`, and with H3 `call`, `consent`) will also refuse `update` through the host's `absent` policy (the key is added when the host offers it). The words that change this state are human-only words with a
+# Every kind has ONLY the read word set `records.read`: no generic create or update, no `records.trash`, no `records.versions`, so no delete, no restore and no undo
+# word exists for the guard's state. Ending a record (uninvite, revoke, remove-device) is an UPDATE of `endedAt`, set once by the module's word and never cleared; a record with `endedAt` counts as absent for every decision. The append-only kinds (`guard-log`, and with H3 `call`, `consent`) will also refuse `update` through the host's `absent` policy (the key is added when the host offers it). The words that change this state are human-only words with a
 # device proof checked by the native before the write (heads H3, H4); H1 is the shape and the rows that name what is still missing.
 # No secrets are fields: only public keys, digests, never arguments, proofs or nonces.
 format = "fsp/1"
@@ -21,11 +21,12 @@ kind = "device-key"
 object = "DeviceKey"
 names = "person"
 label = "guard.device-key"
-sets = [{ "set" = "records", "version" = 1 }]
+sets = [{ "set" = "records.read", "version" = 1 }]
 field = [
   { name = "person", basic = "reference", target = "Actor", required = true, label = "guard.person" },
   { name = "keyType", basic = "choice", choices = ["ed25519"], required = true, label = "guard.key-type" },
   { name = "publicKey", basic = "text", required = true, label = "guard.public-key" },
+  { name = "endedAt", basic = "dateTime", read_only = true, label = "guard.ended-at" },
 ]
 
 # Who invited an AI seat, and so whose decision counts.
@@ -34,7 +35,7 @@ kind = "invitation"
 object = "Invitation"
 names = "participant"
 label = "guard.invitation"
-sets = [{ "set" = "records", "version" = 1 }]
+sets = [{ "set" = "records.read", "version" = 1 }]
 field = [
   { name = "participant", basic = "text", required = true, label = "guard.participant" },
   { name = "by", basic = "reference", target = "Actor", required = true, label = "guard.by" },
@@ -42,6 +43,7 @@ field = [
   { name = "pausedUntil", basic = "dateTime", label = "guard.paused-until" },
   { name = "askedSince", basic = "dateTime", label = "guard.asked-since" },
   { name = "asked", basic = "integer", label = "guard.asked" },
+  { name = "endedAt", basic = "dateTime", read_only = true, label = "guard.ended-at" },
 ]
 
 # What a person released for an AI seat: one risk class in one program. Written only by the release word with a device proof.
@@ -50,13 +52,14 @@ kind = "release"
 object = "Release"
 names = "participant"
 label = "guard.release"
-sets = [{ "set" = "records", "version" = 1 }]
+sets = [{ "set" = "records.read", "version" = 1 }]
 field = [
   { name = "participant", basic = "text", required = true, label = "guard.participant" },
   { name = "program", basic = "text", required = true, label = "guard.program" },
   { name = "risk", basic = "choice", choices = ["reads-only", "changes"], required = true, label = "guard.risk" },
   { name = "by", basic = "reference", target = "Actor", required = true, label = "guard.by" },
   { name = "at", basic = "dateTime", required = true, label = "guard.at" },
+  { name = "endedAt", basic = "dateTime", read_only = true, label = "guard.ended-at" },
 ]
 
 # What the engine knows about one call: the DIGEST of the arguments, never the arguments. `digest` and `used` are computed by the native, never by a caller.
@@ -65,7 +68,7 @@ kind = "call"
 object = "GuardCall"
 names = "callId"
 label = "guard.call"
-sets = [{ "set" = "records", "version" = 1 }]
+sets = [{ "set" = "records.read", "version" = 1 }]
 field = [
   { name = "callId", basic = "text", required = true, read_only = true, label = "guard.call-id" },
   { name = "caller", basic = "text", required = true, read_only = true, label = "guard.caller" },
@@ -83,7 +86,7 @@ kind = "consent"
 object = "GuardConsent"
 names = "conversation"
 label = "guard.consent"
-sets = [{ "set" = "records", "version" = 1 }]
+sets = [{ "set" = "records.read", "version" = 1 }]
 field = [
   { name = "conversation", basic = "text", required = true, label = "guard.conversation" },
   { name = "participant", basic = "text", required = true, label = "guard.participant" },
@@ -97,7 +100,7 @@ kind = "guard-mode"
 object = "GuardMode"
 names = "marker"
 label = "guard.mode"
-sets = [{ "set" = "records", "version" = 1 }]
+sets = [{ "set" = "records.read", "version" = 1 }]
 field = [
   { name = "mode", basic = "choice", choices = ["open", "stopped"], required = true, label = "guard.mode-word" },
   { name = "persisted", basic = "flag", label = "guard.persisted" },
@@ -110,7 +113,7 @@ kind = "guard-log"
 object = "GuardLog"
 names = "event"
 label = "guard.log"
-sets = [{ "set" = "records", "version" = 1 }]
+sets = [{ "set" = "records.read", "version" = 1 }]
 field = [
   { name = "event", basic = "text", required = true, label = "guard.event" },
   { name = "actor", basic = "text", required = true, label = "guard.actor" },
