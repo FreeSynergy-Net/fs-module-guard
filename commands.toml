@@ -76,6 +76,7 @@ field = [
   { name = "hasInput", basic = "flag", read_only = true, label = "guard.has-input" },
   { name = "revision", basic = "integer", read_only = true, label = "guard.revision" },
   { name = "stage", basic = "choice", choices = ["question", "approved", "running", "done", "failed", "cancelled", "refused"], read_only = true, label = "guard.stage" },
+  { name = "risk", basic = "choice", choices = ["reads-only", "changes", "acts-for-person", "destroys", "unknown"], read_only = true, label = "guard.risk" },
   { name = "used", basic = "flag", read_only = true, label = "guard.used" },
 ]
 
@@ -281,6 +282,13 @@ type = "text"
 required = true
 label = "guard.decision"
 order = 2
+
+[[commands.params]]
+path = "digest"
+type = "text"
+required = true
+label = "guard.digest"
+order = 3
 
 [[commands]]
 capability = "guard.enrol"

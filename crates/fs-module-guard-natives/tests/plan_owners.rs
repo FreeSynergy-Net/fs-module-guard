@@ -94,11 +94,15 @@ fn only_the_inviter_of_the_seat_decides_a_waiting_question_once() {
             call_id: "c1".into(),
             caller: "seat-1".into(),
             stage: "question".into(),
+            risk: "reads-only".into(),
+            digest: "digest-1".into(),
         },
         GuardCall {
             call_id: "c2".into(),
             caller: "seat-1".into(),
             stage: "approved".into(),
+            risk: "reads-only".into(),
+            digest: "digest-2".into(),
         },
     ];
     let plan = deciding(&s, A, "c1", "approve").unwrap();
@@ -134,5 +138,59 @@ fn only_the_inviter_of_the_seat_decides_a_waiting_question_once() {
     assert_eq!(
         deciding(&s, A, "c1", "approve").unwrap_err(),
         WordFault::NotInvited
+    );
+}
+
+#[test]
+fn an_approval_needs_an_open_guard_a_releasable_risk_and_the_digest_of_the_call() {
+    let mut s = state();
+    s.invitations.push(invited("seat-1", ALICE, None));
+    s.calls = vec![
+        GuardCall {
+            call_id: "c1".into(),
+            caller: "seat-1".into(),
+            stage: "question".into(),
+            risk: "destroys".into(),
+            digest: "digest-1".into(),
+        },
+        GuardCall {
+            call_id: "c3".into(),
+            caller: "seat-1".into(),
+            stage: "question".into(),
+            risk: "changes".into(),
+            digest: "digest-3".into(),
+        },
+    ];
+    // A class no release covers is only ever refused.
+    assert_eq!(
+        deciding(&s, A, "c1", "approve").unwrap_err(),
+        WordFault::RiskNotReleasable
+    );
+    assert_eq!(
+        deciding(&s, A, "c1", "refuse").unwrap().event,
+        "call-refused"
+    );
+    // The approval names the very call it saw.
+    assert_eq!(
+        deciding_with(&s, A, "c3", "approve", "digest-1").unwrap_err(),
+        WordFault::DigestMismatch
+    );
+    assert_eq!(
+        deciding_with(&s, A, "c3", "approve", "digest-3")
+            .unwrap()
+            .event,
+        "call-approved"
+    );
+    // A stopped guard approves nothing, but still lets a person refuse.
+    s.mode = Mode::Stopped;
+    assert_eq!(
+        deciding_with(&s, A, "c3", "approve", "digest-3").unwrap_err(),
+        WordFault::Stopped
+    );
+    assert_eq!(
+        deciding_with(&s, A, "c3", "refuse", "digest-3")
+            .unwrap()
+            .event,
+        "call-refused"
     );
 }

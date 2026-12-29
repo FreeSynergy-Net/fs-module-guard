@@ -136,10 +136,15 @@ pub fn decide(
     proof: &Proven,
     call_id: &str,
     decision: &str,
+    digest: &str,
 ) -> Result<Plan, WordFault> {
     proof.require(
         "guard.decide",
-        &[("callId", call_id), ("decision", decision)],
+        &[
+            ("callId", call_id),
+            ("decision", decision),
+            ("digest", digest),
+        ],
     )?;
-    crate::plan_decide::decide(s, proof, call_id, decision).map(|p| bound(proof, p))
+    crate::plan_decide::decide(s, proof, call_id, decision, digest).map(|p| bound(proof, p))
 }

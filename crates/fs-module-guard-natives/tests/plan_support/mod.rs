@@ -183,7 +183,22 @@ pub fn creates(plan: &Plan) -> Vec<(&'static str, Vec<(&'static str, String)>)> 
 }
 
 pub fn deciding(s: &Snapshot, who: Who, call_id: &str, decision: &str) -> Result<Plan, WordFault> {
-    let args = [("callId", call_id), ("decision", decision)];
+    deciding_with(s, who, call_id, decision, "digest-1")
+}
+
+/// A decision that names the digest it saw.
+pub fn deciding_with(
+    s: &Snapshot,
+    who: Who,
+    call_id: &str,
+    decision: &str,
+    digest: &str,
+) -> Result<Plan, WordFault> {
+    let args = [
+        ("callId", call_id),
+        ("decision", decision),
+        ("digest", digest),
+    ];
     let p = call(s, who, "guard.decide", &args, "guard.decide")?;
-    decide(s, &p, call_id, decision)
+    decide(s, &p, call_id, decision, digest)
 }

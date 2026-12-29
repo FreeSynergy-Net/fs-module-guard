@@ -42,6 +42,10 @@ pub struct GuardCall {
     pub caller: String,
     /// Where the call stands (`question`, `approved`, `refused`, ...).
     pub stage: String,
+    /// The risk class of the call; a person approves only a class they could release.
+    pub risk: String,
+    /// The digest of the call's capability and arguments, fixed once the call reaches the question; an approval names it.
+    pub digest: String,
 }
 
 /// One device key as the plan reads it.
@@ -93,7 +97,8 @@ pub enum Write {
         /// The value of `endedAt`.
         at: i64,
     },
-    /// The stage of the call `call_id` (a question becomes approved or refused, once).
+    /// The stage of the call `call_id` (a question becomes approved or refused, ONCE: the glue applies it as an update under the revision it read,
+    /// in the same write unit, so a call that already left the question is refused as changed).
     SetStage {
         /// The id of the call.
         call_id: String,
@@ -135,6 +140,10 @@ pub enum WordFault {
     NoQuestion,
     /// The decision is neither `approve` nor `refuse`.
     DecisionInvalid,
+    /// The risk class of the call is one that no release may cover: it can only be refused.
+    RiskNotReleasable,
+    /// The approval names another digest than the call holds.
+    DigestMismatch,
     /// The record belongs to another person's decision: only the person who invited a seat or released a risk decides about it.
     NotYours,
     /// A risk class a person may not release.
@@ -170,6 +179,8 @@ impl WordFault {
             Self::NotInvited => "guard-not-invited",
             Self::NoQuestion => "guard-no-question",
             Self::DecisionInvalid => "guard-decision-invalid",
+            Self::RiskNotReleasable => "guard-risk-not-releasable",
+            Self::DigestMismatch => "guard-digest-mismatch",
             Self::NotYours => "guard-not-yours",
             Self::RiskInvalid => "guard-risk-invalid",
             Self::Stopped => "guard-stopped",

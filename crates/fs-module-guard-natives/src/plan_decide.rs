@@ -2,9 +2,9 @@
 //!
 //! Pattern: Command planner (see `plan.rs`).
 
-use crate::plan_types::{Plan, Snapshot, WordFault, Write};
+use crate::plan_types::{Plan, RISKS, Snapshot, WordFault, Write};
 use crate::proof::Proven;
-use crate::{Standing, standing};
+use crate::{Mode, Standing, standing};
 
 /// `decide`: the person who invited the AI seat answers the question of one call of that seat, once: `approve` or `refuse`.
 ///
@@ -16,6 +16,7 @@ pub(crate) fn decide(
     proof: &Proven,
     call_id: &str,
     decision: &str,
+    digest: &str,
 ) -> Result<Plan, WordFault> {
     let stage = match decision {
         "approve" => "approved",
@@ -27,6 +28,19 @@ pub(crate) fn decide(
         .iter()
         .find(|c| c.call_id == call_id && c.stage == "question")
         .ok_or(WordFault::NoQuestion)?;
+    // The approval names the very call it saw.
+    if call.digest != digest {
+        return Err(WordFault::DigestMismatch);
+    }
+    if stage == "approved" {
+        // An approval while the guard is stopped would undo the stop for a waiting call; a class no release covers is only ever refused.
+        if s.mode != Mode::Open {
+            return Err(WordFault::Stopped);
+        }
+        if !RISKS.contains(&call.risk.as_str()) {
+            return Err(WordFault::RiskNotReleasable);
+        }
+    }
     let invitation = s
         .invitations
         .iter()
