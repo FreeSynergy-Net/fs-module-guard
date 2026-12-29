@@ -74,8 +74,19 @@ pub struct Snapshot {
     pub stopped_by: Option<String>,
     /// The AI calls the guard holds.
     pub calls: Vec<GuardCall>,
-    /// The challenges that a plan used already (a signature over one is never taken twice).
-    pub used_challenges: Vec<Vec<u8>>,
+    /// The challenges the guard issued to this person, used and expired ones included.
+    pub challenges: Vec<IssuedChallenge>,
+}
+
+/// One challenge the guard issued: a signed call is good only over a challenge that was issued, is not expired and was not used.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IssuedChallenge {
+    /// The bytes (at least 16, random).
+    pub value: Vec<u8>,
+    /// When it stops counting (milliseconds); a value that cannot be read counts as expired.
+    pub expires_at: i64,
+    /// Whether a plan consumed it.
+    pub used: bool,
 }
 
 /// One write of a plan, to be applied by the glue through the host's module words.
@@ -107,7 +118,14 @@ pub enum Write {
     },
     /// The mode record: the new mode and the person who set it.
     SetMode(Mode, String),
-    /// The challenge of the call is used: recorded in the same unit as the other writes, so a replay finds it.
+    /// A new challenge, issued to the person: kept until `expires_at`.
+    IssueChallenge {
+        /// The bytes.
+        value: Vec<u8>,
+        /// When it stops counting.
+        expires_at: i64,
+    },
+    /// The challenge of the call is consumed: set in the same unit as the other writes, under the revision read, so a replay finds it used.
     UseChallenge(Vec<u8>),
 }
 
@@ -128,6 +146,12 @@ pub enum WordFault {
     ProofMissing,
     /// The challenge of the signed call was used before: a replay.
     ChallengeUsed,
+    /// The challenge was never issued to this person.
+    ChallengeUnknown,
+    /// The challenge is expired.
+    ChallengeExpired,
+    /// The person holds too many open challenges.
+    ChallengeLimit,
     /// The challenge is shorter than the guard takes.
     ChallengeShort,
     /// The proof was made for another word or other arguments.
@@ -173,6 +197,9 @@ impl WordFault {
         match self {
             Self::ProofMissing => "guard-proof-missing",
             Self::ChallengeUsed => "guard-challenge-used",
+            Self::ChallengeUnknown => "guard-challenge-unknown",
+            Self::ChallengeExpired => "guard-challenge-expired",
+            Self::ChallengeLimit => "guard-challenge-limit",
             Self::ChallengeShort => "guard-challenge-short",
             Self::WrongCall => "guard-proof-other-call",
             Self::AlreadyInvited => "guard-already-invited",

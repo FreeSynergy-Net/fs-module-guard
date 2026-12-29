@@ -13,6 +13,7 @@ use crate::person::person_of_stamp;
 use crate::read::load;
 use crate::write::{guards, to_writes};
 use crate::{Actors, GlueFault};
+use fs_module_guard_natives::{MIN_CHALLENGE, issue};
 
 /// The guard on one host: the module's key, the check of device signatures and the map of actors.
 pub struct Guard<'a> {
@@ -24,6 +25,16 @@ pub struct Guard<'a> {
     pub check: &'a dyn DeviceCheck,
     /// The map between persons and actor records.
     pub actors: &'a dyn Actors,
+    /// The id of this guard (its host): it goes into every signed message, so a signature is good on this guard only.
+    pub guard_id: &'a str,
+    /// The source of the random bytes of a challenge.
+    pub entropy: &'a dyn Entropy,
+}
+
+/// The source of random bytes (the composition root's: the operating system's generator); never a caller's value.
+pub trait Entropy {
+    /// `n` random bytes.
+    fn bytes(&self, n: usize) -> Vec<u8>;
 }
 
 /// A word call as the person's device signed it.
@@ -110,6 +121,7 @@ impl Guard<'_> {
             &loaded.snapshot,
             self.check,
             &SignedCall {
+                guard: self.guard_id,
                 person: &person,
                 public_key: word.public_key,
                 word: word.name,
@@ -117,6 +129,7 @@ impl Guard<'_> {
                 challenge: word.challenge,
                 signature: word.signature,
             },
+            now,
         )?;
         let plan = plan_of(&loaded.snapshot, self.check, &proof, word, now)?;
         let mut writes = guards(&loaded.records, self.actors, &person, word)?;
@@ -129,5 +142,29 @@ impl Guard<'_> {
         )?);
         self.host.module_unit(self.key, &writes, grant, now).await?;
         Ok(plan.event)
+    }
+
+    /// Issues one challenge to the person of `human`: the value the person's device signs a call over. It is the guard's own random value,
+    /// kept until it expires, and at most a few are open at once.
+    ///
+    /// # Errors
+    /// [`GlueFault`]: not a person's own hand, a seat of another person, too many open challenges, or the host refused.
+    pub async fn issue_challenge(
+        &self,
+        human: &Verified,
+        seat: &Verified,
+        grant: &WriteGrant<'_>,
+        now: i64,
+    ) -> Result<Vec<u8>, GlueFault> {
+        let person = person_of_stamp(human)?;
+        if seat.stamp().principal().canonical() != person {
+            return Err(GlueFault::SeatMismatch);
+        }
+        let loaded = load(self.host, self.key, seat, self.actors).await?;
+        let value = self.entropy.bytes(MIN_CHALLENGE);
+        let plan = issue(&loaded.snapshot, value.clone(), now)?;
+        let writes = to_writes(&plan, &loaded.records, self.actors, &person, now)?;
+        self.host.module_unit(self.key, &writes, grant, now).await?;
+        Ok(value)
     }
 }

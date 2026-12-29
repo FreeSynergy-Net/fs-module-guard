@@ -77,10 +77,29 @@ pub(crate) fn to_writes(
     let mut out = Vec::new();
     for write in &plan.writes {
         match write {
-            Write::UseChallenge(challenge) => out.push(ModuleWrite::Create {
+            Write::IssueChallenge { value, expires_at } => out.push(ModuleWrite::Create {
                 kind: "Challenge".to_owned(),
-                fields: vec![("value".to_owned(), hex_of(challenge))],
+                fields: vec![
+                    ("value".to_owned(), hex_of(value)),
+                    ("expires-at".to_owned(), expires_at.to_string()),
+                ],
             }),
+            Write::UseChallenge(challenge) => {
+                // The challenge is consumed by an update under the revision read: a second call over it finds the revision moved.
+                let hex = hex_of(challenge);
+                let row = records
+                    .iter()
+                    .filter(|(k, _)| *k == "Challenge")
+                    .map(|(_, row)| row)
+                    .find(|row| field(row, "value") == Some(hex.as_str()))
+                    .ok_or(GlueFault::Changed)?;
+                out.push(ModuleWrite::Update {
+                    kind: "Challenge".to_owned(),
+                    id: row.id,
+                    expect: row.revision,
+                    fields: vec![("used-at".to_owned(), now.to_string())],
+                });
+            }
             Write::Create { kind, fields } => {
                 let mut mapped = Vec::new();
                 for field in fields {

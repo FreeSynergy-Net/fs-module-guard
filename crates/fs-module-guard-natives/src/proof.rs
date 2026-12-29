@@ -23,16 +23,17 @@ pub const DOMAIN: &str = "fs-guard-call-v1";
 /// The shortest challenge the guard takes (a one-time value that cannot be guessed).
 pub const MIN_CHALLENGE: usize = 16;
 
-/// The bytes a device signs for ONE call: the word, its arguments and a one-time challenge, each part prefixed with its length so no two
+/// The bytes a device signs for ONE call: the id of this guard (so a signature is good on no other server), the word, its arguments and a one-time challenge, each part prefixed with its length so no two
 /// calls share bytes. The glue never takes the message from the caller: it builds it with this function from what it parsed.
 #[must_use]
-pub fn call_message(word: &str, args: &[(&str, &str)], challenge: &[u8]) -> Vec<u8> {
+pub fn call_message(guard: &str, word: &str, args: &[(&str, &str)], challenge: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     let mut part = |bytes: &[u8]| {
         out.extend_from_slice(&u32::try_from(bytes.len()).unwrap_or(u32::MAX).to_be_bytes());
         out.extend_from_slice(bytes);
     };
     part(DOMAIN.as_bytes());
+    part(guard.as_bytes());
     part(word.as_bytes());
     for (name, value) in args {
         part(name.as_bytes());
@@ -45,6 +46,8 @@ pub fn call_message(word: &str, args: &[(&str, &str)], challenge: &[u8]) -> Vec<
 /// The signed call as the glue hands it over: who the DOOR says acts, with which device key, which word and arguments, which challenge.
 #[derive(Clone, Copy, Debug)]
 pub struct SignedCall<'a> {
+    /// The id of THIS guard (its host); a signature made for another guard never counts here.
+    pub guard: &'a str,
     /// The person of the door's stamp (never a claim of the caller).
     pub person: &'a str,
     /// The device key that signed.
@@ -62,6 +65,7 @@ pub struct SignedCall<'a> {
 /// The witness that a device of `person` signed the call. Only [`prove`] makes one.
 #[derive(Debug)]
 pub struct Proven {
+    guard: String,
     person: String,
     public_key: String,
     message: Vec<u8>,
@@ -92,7 +96,7 @@ impl Proven {
     /// # Errors
     /// [`WordFault::WrongCall`] for another word or other arguments.
     pub fn require(&self, word: &str, args: &[(&str, &str)]) -> Result<(), WordFault> {
-        if call_message(word, args, &self.challenge) == self.message {
+        if call_message(&self.guard, word, args, &self.challenge) == self.message {
             Ok(())
         } else {
             Err(WordFault::WrongCall)
@@ -103,11 +107,13 @@ impl Proven {
 /// Checks the signed call against the state of the guard.
 ///
 /// # Errors
+/// [`WordFault::ChallengeShort`], [`WordFault::ChallengeUnknown`], [`WordFault::ChallengeUsed`], [`WordFault::ChallengeExpired`], and
 /// [`WordFault::ProofMissing`] when the key is not an active device key of the person, or the signature does not verify.
 pub fn prove(
     s: &Snapshot,
     check: &dyn DeviceCheck,
     call: &SignedCall<'_>,
+    now: i64,
 ) -> Result<Proven, WordFault> {
     let active = s.devices.iter().any(|d| {
         d.person == call.person
@@ -117,14 +123,24 @@ pub fn prove(
     if call.challenge.len() < MIN_CHALLENGE {
         return Err(WordFault::ChallengeShort);
     }
-    if s.used_challenges.iter().any(|c| c == call.challenge) {
+    // Only a challenge the guard issued, not expired and not used, is good: a call signed once cannot be kept and used later.
+    let issued = s
+        .challenges
+        .iter()
+        .find(|c| c.value == call.challenge)
+        .ok_or(WordFault::ChallengeUnknown)?;
+    if issued.used {
         return Err(WordFault::ChallengeUsed);
     }
-    let message = call_message(call.word, call.args, call.challenge);
+    if now >= issued.expires_at {
+        return Err(WordFault::ChallengeExpired);
+    }
+    let message = call_message(call.guard, call.word, call.args, call.challenge);
     if !active || !check.verify(call.public_key, &message, call.signature) {
         return Err(WordFault::ProofMissing);
     }
     Ok(Proven {
+        guard: call.guard.to_owned(),
         person: call.person.to_owned(),
         public_key: call.public_key.to_owned(),
         message,

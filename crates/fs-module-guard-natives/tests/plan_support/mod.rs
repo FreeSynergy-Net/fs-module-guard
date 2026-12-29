@@ -6,9 +6,9 @@
 //! arguments and one challenge.
 
 use fs_module_guard_natives::{
-    Device, DeviceCheck, Invitation, Mode, Plan, Release, SignedCall, Snapshot, WordFault, Write,
-    call_message, decide, enrol, invite, prove, release, remove_device, revoke, revoke_program,
-    set_mode, uninvite,
+    Device, DeviceCheck, Invitation, IssuedChallenge, Mode, Plan, Release, SignedCall, Snapshot,
+    WordFault, Write, call_message, decide, enrol, invite, prove, release, remove_device, revoke,
+    revoke_program, set_mode, uninvite,
 };
 
 pub const NOW: i64 = 1_794_823_200_000;
@@ -19,6 +19,7 @@ pub const ALICE: &str = "person-alice";
 pub const BOB: &str = "person-bob";
 pub const A: (&str, &str) = (ALICE, KEY_A);
 pub const B: (&str, &str) = (BOB, KEY_B);
+pub const GUARD: &str = "guard-host-1";
 pub const CHALLENGE: &[u8] = b"challenge-0123456789";
 
 /// A stand-in for the ed25519 check: a signature is good when it is the message itself.
@@ -52,7 +53,11 @@ pub fn state() -> Snapshot {
         invitations: vec![],
         releases: vec![],
         devices: vec![device(ALICE, KEY_A, None), device(BOB, KEY_B, None)],
-        used_challenges: vec![],
+        challenges: vec![IssuedChallenge {
+            value: CHALLENGE.to_vec(),
+            expires_at: NOW + 300_000,
+            used: false,
+        }],
         stopped_by: None,
         calls: vec![],
     }
@@ -84,11 +89,12 @@ pub fn call(
     args: &[(&str, &str)],
     sign_word: &str,
 ) -> Result<fs_module_guard_natives::Proven, WordFault> {
-    let signature = call_message(sign_word, args, CHALLENGE);
+    let signature = call_message(GUARD, sign_word, args, CHALLENGE);
     prove(
         s,
         &Fake,
         &SignedCall {
+            guard: GUARD,
             person: who.0,
             public_key: who.1,
             word,
@@ -96,6 +102,7 @@ pub fn call(
             challenge: CHALLENGE,
             signature: &signature,
         },
+        NOW,
     )
 }
 

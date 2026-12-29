@@ -6,6 +6,7 @@
 #![deny(missing_docs)]
 #![warn(clippy::pedantic)]
 
+mod challenge;
 mod ending;
 mod mode;
 mod plan;
@@ -14,12 +15,14 @@ mod plan_decide;
 mod plan_types;
 mod proof;
 
+pub use challenge::{CHALLENGE_TTL_MS, MAX_OPEN_CHALLENGES, issue};
 pub use ending::{EndFault, Standing, end, standing};
 pub use mode::{Mode, read_mode};
 pub use plan_bound::{
     decide, enrol, invite, release, remove_device, revoke, revoke_program, set_mode, uninvite,
 };
 pub use plan_types::{
-    Device, GuardCall, Invitation, Plan, RISKS, Release, Snapshot, WordFault, Write,
+    Device, GuardCall, Invitation, IssuedChallenge, Plan, RISKS, Release, Snapshot, WordFault,
+    Write,
 };
 pub use proof::{DOMAIN, DeviceCheck, MIN_CHALLENGE, Proven, SignedCall, call_message, prove};

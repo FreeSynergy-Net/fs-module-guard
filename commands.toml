@@ -105,11 +105,11 @@ field = [
   { name = "mode", basic = "choice", choices = ["open", "stopped"], required = true, label = "guard.mode-word" },
   { name = "persisted", basic = "flag", label = "guard.persisted" },
   { name = "stoppedBy", basic = "text", label = "guard.stopped-by" },
-  { name = "marker", basic = "text", required = true, label = "guard.marker" },
+  { name = "marker", basic = "text", required = true, unique = true, label = "guard.marker" },
 ]
 
 # The log: create only (no update), no secrets, refused attempts are not logged. The forgetting periods still purge it.
-# The one-time challenges that signed calls used: the host refuses a second row with the same value of the same person, so a replay never commits.
+# The one-time challenges the guard ISSUED to a person (random value, expiry minutes ahead); a signed call is good only over an issued, unexpired, unused one, and the call consumes it (`usedAt`) in the same unit as its writes.
 [[kinds]]
 kind = "challenge"
 object = "Challenge"
@@ -118,6 +118,8 @@ label = "guard.challenge"
 sets = [{ "set" = "records.read", "version" = 1 }]
 field = [
   { name = "value", basic = "text", required = true, unique = true, label = "guard.challenge-value" },
+  { name = "expiresAt", basic = "dateTime", required = true, label = "guard.expires-at" },
+  { name = "usedAt", basic = "dateTime", read_only = true, label = "guard.used-at" },
 ]
 
 [[kinds]]

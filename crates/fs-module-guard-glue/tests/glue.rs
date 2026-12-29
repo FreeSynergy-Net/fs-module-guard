@@ -9,16 +9,23 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use fs_core_contract::Acting;
-use fs_core_object_host::ObjectHost;
-use fs_module_guard_glue::{Actors, Guard, Word};
+use fs_module_guard_glue::{Actors, Entropy, Guard, Word};
 use fs_module_guard_natives::{DeviceCheck, call_message};
 use fs_object_kit::Rig;
 use fs_object_kit::door::{call, me, person};
 
 const T0: i64 = 1_794_823_200_000;
 const KEY_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const CHALLENGE_1: &[u8] = b"challenge-0123456789";
-const CHALLENGE_2: &[u8] = b"challenge-9876543210";
+const GUARD: &str = "guard-host-1";
+
+/// A fixed source of bytes: the same 16 bytes every time (a row needs to know the challenge).
+struct Fixed;
+
+impl Entropy for Fixed {
+    fn bytes(&self, n: usize) -> Vec<u8> {
+        vec![7; n]
+    }
+}
 
 /// A signature is good when it is the message itself.
 struct Fake;
@@ -109,32 +116,47 @@ fn word<'a>(
     }
 }
 
+fn guard<'a>(rig: &'a Rig, map: &'a Map, id: &'a str) -> Guard<'a> {
+    Guard {
+        host: &rig.host,
+        key: &rig.key,
+        check: &Fake,
+        actors: map,
+        guard_id: id,
+        entropy: &Fixed,
+    }
+}
+
 async fn run(
     rig: &Rig,
     map: &Map,
     human: &fs_core_door_client::Verified,
     seat: &fs_core_door_client::Verified,
     w: &Word<'_>,
+    now: i64,
 ) -> Result<&'static str, String> {
-    let guard = Guard {
-        host: &rig.host,
-        key: &rig.key,
-        check: &Fake,
-        actors: map,
-    };
-    guard
-        .run(human, seat, &seat.write().unwrap(), w, T0 + 10)
+    guard(rig, map, GUARD)
+        .run(human, seat, &seat.write().unwrap(), w, now)
         .await
         .map_err(|f| f.code().to_owned())
 }
 
-async fn count(
-    host: &ObjectHost,
+async fn issue(
     rig: &Rig,
-    kind: &str,
+    map: &Map,
+    human: &fs_core_door_client::Verified,
     seat: &fs_core_door_client::Verified,
-) -> usize {
-    host.module_list_owned(kind, &rig.key, seat, None, 100)
+    now: i64,
+) -> Vec<u8> {
+    guard(rig, map, GUARD)
+        .issue_challenge(human, seat, &seat.write().unwrap(), now)
+        .await
+        .expect("the guard issues a challenge")
+}
+
+async fn count(rig: &Rig, kind: &str, seat: &fs_core_door_client::Verified) -> usize {
+    rig.host
+        .module_list_owned(kind, &rig.key, seat, None, 100)
         .await
         .unwrap()
         .records
@@ -142,23 +164,58 @@ async fn count(
 }
 
 #[tokio::test]
-async fn an_invite_writes_the_invitation_the_challenge_and_the_log_in_one_unit_and_a_replay_is_refused()
+async fn an_invite_over_an_issued_challenge_writes_the_invitation_and_the_log_consumes_the_challenge_and_a_replay_is_refused()
  {
     let (rig, map, _who) = ready().await;
     let (human, seat) = (me(8), call(3, Acting::Machine, None, true));
+    let challenge = issue(&rig, &map, &human, &seat, T0 + 5).await;
     let args = [("participant", "seat-1")];
-    let signature = call_message("guard.invite", &args, CHALLENGE_1);
-    let w = word("guard.invite", &args, CHALLENGE_1, &signature);
-    assert_eq!(run(&rig, &map, &human, &seat, &w).await, Ok("invited"));
-    for (kind, n) in [("Invitation", 1), ("Challenge", 1), ("GuardLog", 1)] {
-        assert_eq!(count(&rig.host, &rig, kind, &seat).await, n, "{kind}");
-    }
-    // The same signed call again: its challenge is used.
+    let signature = call_message(GUARD, "guard.invite", &args, &challenge);
+    let w = word("guard.invite", &args, &challenge, &signature);
     assert_eq!(
-        run(&rig, &map, &human, &seat, &w).await,
+        run(&rig, &map, &human, &seat, &w, T0 + 10).await,
+        Ok("invited")
+    );
+    for (kind, n) in [("Invitation", 1), ("Challenge", 1), ("GuardLog", 1)] {
+        assert_eq!(count(&rig, kind, &seat).await, n, "{kind}");
+    }
+    // The same signed call again: its challenge is consumed.
+    assert_eq!(
+        run(&rig, &map, &human, &seat, &w, T0 + 11).await,
         Err("guard-challenge-used".to_owned())
     );
-    assert_eq!(count(&rig.host, &rig, "Invitation", &seat).await, 1);
+    assert_eq!(count(&rig, "Invitation", &seat).await, 1);
+}
+
+#[tokio::test]
+async fn a_challenge_that_was_never_issued_or_has_expired_or_belongs_to_another_guard_is_refused() {
+    let (rig, map, _who) = ready().await;
+    let (human, seat) = (me(8), call(3, Acting::Machine, None, true));
+    let args = [("participant", "seat-1")];
+    // Never issued: a value of the caller's own choosing.
+    let own = vec![9_u8; 16];
+    let signed = call_message(GUARD, "guard.invite", &args, &own);
+    let unissued = word("guard.invite", &args, &own, &signed);
+    assert_eq!(
+        run(&rig, &map, &human, &seat, &unissued, T0 + 10).await,
+        Err("guard-challenge-unknown".to_owned())
+    );
+    // Issued, then used long after its expiry.
+    let challenge = issue(&rig, &map, &human, &seat, T0 + 5).await;
+    let signature = call_message(GUARD, "guard.invite", &args, &challenge);
+    let w = word("guard.invite", &args, &challenge, &signature);
+    assert_eq!(
+        run(&rig, &map, &human, &seat, &w, T0 + 5 + 300_001).await,
+        Err("guard-challenge-expired".to_owned())
+    );
+    // A signature that names another guard is good nowhere here.
+    let elsewhere = call_message("guard-host-2", "guard.invite", &args, &challenge);
+    let foreign = word("guard.invite", &args, &challenge, &elsewhere);
+    assert_eq!(
+        run(&rig, &map, &human, &seat, &foreign, T0 + 10).await,
+        Err("guard-proof-missing".to_owned())
+    );
+    assert_eq!(count(&rig, "Invitation", &seat).await, 0);
 }
 
 #[tokio::test]
@@ -166,29 +223,30 @@ async fn a_call_that_is_no_persons_hand_a_seat_of_another_person_and_a_bad_signa
 {
     let (rig, map, _who) = ready().await;
     let seat = call(3, Acting::Machine, None, true);
+    let human = me(8);
+    let challenge = issue(&rig, &map, &human, &seat, T0 + 5).await;
     let args = [("participant", "seat-1")];
-    let good = call_message("guard.invite", &args, CHALLENGE_2);
-    let w = word("guard.invite", &args, CHALLENGE_2, &good);
+    let good = call_message(GUARD, "guard.invite", &args, &challenge);
+    let w = word("guard.invite", &args, &challenge, &good);
     // An AI seat is no person's own hand.
     let ai = call(4, Acting::Ai, None, true);
     assert_eq!(
-        run(&rig, &map, &ai, &seat, &w).await,
+        run(&rig, &map, &ai, &seat, &w, T0 + 10).await,
         Err("guard-not-person".to_owned())
     );
     // The seat acts for person 8; the call of person 7 names another person.
-    let other = me(7);
     assert_eq!(
-        run(&rig, &map, &other, &seat, &w).await,
+        run(&rig, &map, &me(7), &seat, &w, T0 + 10).await,
         Err("guard-seat-mismatch".to_owned())
     );
     // A signature over another word proves nothing.
-    let forged = call_message("guard.uninvite", &args, CHALLENGE_2);
-    let bad = word("guard.invite", &args, CHALLENGE_2, &forged);
+    let forged = call_message(GUARD, "guard.uninvite", &args, &challenge);
+    let bad = word("guard.invite", &args, &challenge, &forged);
     assert_eq!(
-        run(&rig, &map, &me(8), &seat, &bad).await,
+        run(&rig, &map, &human, &seat, &bad, T0 + 10).await,
         Err("guard-proof-missing".to_owned())
     );
-    for kind in ["Invitation", "Challenge", "GuardLog"] {
-        assert_eq!(count(&rig.host, &rig, kind, &seat).await, 0, "{kind}");
+    for kind in ["Invitation", "GuardLog"] {
+        assert_eq!(count(&rig, kind, &seat).await, 0, "{kind}");
     }
 }

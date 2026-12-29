@@ -4,7 +4,9 @@
 
 use fs_core_door_client::Verified;
 use fs_core_object_host::{ModuleKey, ObjectHost, RecordRow};
-use fs_module_guard_natives::{Device, GuardCall, Invitation, Mode, Release, Snapshot, read_mode};
+use fs_module_guard_natives::{
+    Device, GuardCall, Invitation, IssuedChallenge, Mode, Release, Snapshot, read_mode,
+};
 
 use crate::{Actors, GlueFault};
 
@@ -41,10 +43,11 @@ fn text(row: &RecordRow, name: &str) -> String {
     field(row, name).unwrap_or_default().to_owned()
 }
 
-/// A reference field of an actor kind as the person's text (an actor nobody maps stays as it is and so equals no person: fail closed).
-fn person(row: &RecordRow, name: &str, actors: &dyn Actors) -> String {
-    let actor = text(row, name);
-    actors.person_of(&actor).unwrap_or(actor)
+/// A reference field of an actor kind as the person's text; an actor the map does not know refuses the whole read (no guess from the raw id).
+fn person(row: &RecordRow, name: &str, actors: &dyn Actors) -> Result<String, GlueFault> {
+    actors
+        .person_of(&text(row, name))
+        .ok_or(GlueFault::ActorUnknown)
 }
 
 async fn all(
@@ -84,7 +87,7 @@ pub(crate) async fn load(
         devices: vec![],
         stopped_by: None,
         calls: vec![],
-        used_challenges: vec![],
+        challenges: vec![],
     };
     let mut records = Vec::new();
     let mut mode_word = None;
@@ -93,18 +96,18 @@ pub(crate) async fn load(
             match kind {
                 "Invitation" => snapshot.invitations.push(Invitation {
                     participant: text(&row, "participant"),
-                    by: person(&row, "by", actors),
+                    by: person(&row, "by", actors)?,
                     ended_at: ended(&row),
                 }),
                 "Release" => snapshot.releases.push(Release {
                     participant: text(&row, "participant"),
                     program: text(&row, "program"),
                     risk: text(&row, "risk"),
-                    by: person(&row, "by", actors),
+                    by: person(&row, "by", actors)?,
                     ended_at: ended(&row),
                 }),
                 "DeviceKey" => snapshot.devices.push(Device {
-                    person: person(&row, "person", actors),
+                    person: person(&row, "person", actors)?,
                     public_key: text(&row, "public-key"),
                     ended_at: ended(&row),
                 }),
@@ -119,9 +122,14 @@ pub(crate) async fn load(
                     mode_word = field(&row, "mode").map(str::to_owned);
                     snapshot.stopped_by = field(&row, "stopped-by").map(str::to_owned);
                 }
-                _ => snapshot
-                    .used_challenges
-                    .push(crate::write::unhex(&text(&row, "value"))),
+                _ => snapshot.challenges.push(IssuedChallenge {
+                    value: crate::write::unhex(&text(&row, "value")),
+                    // An expiry that cannot be read counts as expired (fail closed).
+                    expires_at: field(&row, "expires-at")
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(0),
+                    used: field(&row, "used-at").is_some(),
+                }),
             }
             records.push((kind, row));
         }
