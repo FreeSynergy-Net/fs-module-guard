@@ -112,6 +112,8 @@ pub(crate) async fn load(
                     call_id: text(&row, "call-id"),
                     caller: text(&row, "caller"),
                     stage: text(&row, "stage"),
+                    risk: text(&row, "risk"),
+                    digest: text(&row, "digest"),
                 }),
                 "GuardMode" => {
                     mode_word = field(&row, "mode").map(str::to_owned);

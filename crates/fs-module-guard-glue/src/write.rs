@@ -157,3 +157,39 @@ pub(crate) fn to_writes(
     });
     Ok(out)
 }
+
+/// The records the decision stood on, as guards of the unit (G3): the device that signed, and the invitation of the seat a word depends on. If
+/// one of them was ended, trashed or changed since the read, the whole unit is refused and nothing is written.
+///
+/// # Errors
+/// [`GlueFault::Changed`] when a record the word stands on is not in the snapshot (it moved before the read ended).
+pub(crate) fn guards(
+    records: &[(&'static str, RecordRow)],
+    actors: &dyn Actors,
+    person: &str,
+    word: &crate::Word<'_>,
+) -> Result<Vec<ModuleWrite>, GlueFault> {
+    let mut out = Vec::new();
+    let mut guard = |kind: &'static str, select: &[(&str, String)]| -> Result<(), GlueFault> {
+        let row = locate(records, kind, select, actors).ok_or(GlueFault::Changed)?;
+        out.push(ModuleWrite::Guard {
+            kind: kind.to_owned(),
+            id: row.id,
+            expect: row.revision,
+        });
+        Ok(())
+    };
+    guard(
+        "DeviceKey",
+        &[
+            ("person", person.to_owned()),
+            ("public-key", word.public_key.to_owned()),
+        ],
+    )?;
+    if word.name == "guard.release" {
+        if let Some((_, seat)) = word.args.iter().find(|(n, _)| *n == "participant") {
+            guard("Invitation", &[("participant", (*seat).to_owned())])?;
+        }
+    }
+    Ok(out)
+}

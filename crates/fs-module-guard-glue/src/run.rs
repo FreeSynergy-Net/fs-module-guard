@@ -11,7 +11,7 @@ use fs_module_guard_natives::{
 
 use crate::person::person_of_stamp;
 use crate::read::load;
-use crate::write::to_writes;
+use crate::write::{guards, to_writes};
 use crate::{Actors, GlueFault};
 
 /// The guard on one host: the module's key, the check of device signatures and the map of actors.
@@ -72,7 +72,13 @@ fn plan_of(
         "guard.revoke-program" => revoke_program(s, proof, arg(word, "program")?, now),
         "guard.stop" => set_mode(s, proof, Mode::Stopped),
         "guard.reopen" => set_mode(s, proof, Mode::Open),
-        "guard.decide" => decide(s, proof, arg(word, "callId")?, arg(word, "decision")?),
+        "guard.decide" => decide(
+            s,
+            proof,
+            arg(word, "callId")?,
+            arg(word, "decision")?,
+            arg(word, "digest")?,
+        ),
         "guard.enrol" => enrol(s, proof, check, arg(word, "publicKey")?),
         "guard.remove-device" => remove_device(s, proof, arg(word, "publicKey")?, now),
         _ => return Err(GlueFault::WordUnknown),
@@ -113,7 +119,14 @@ impl Guard<'_> {
             },
         )?;
         let plan = plan_of(&loaded.snapshot, self.check, &proof, word, now)?;
-        let writes = to_writes(&plan, &loaded.records, self.actors, &person, now)?;
+        let mut writes = guards(&loaded.records, self.actors, &person, word)?;
+        writes.extend(to_writes(
+            &plan,
+            &loaded.records,
+            self.actors,
+            &person,
+            now,
+        )?);
         self.host.module_unit(self.key, &writes, grant, now).await?;
         Ok(plan.event)
     }

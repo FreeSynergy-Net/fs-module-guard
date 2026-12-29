@@ -26,15 +26,15 @@ fs-format-html         = { git = "https://github.com/FreeSynergy-Net/fs-format-h
 fs-format-commonmark-links = { git = "https://github.com/FreeSynergy-Net/fs-format-commonmark", rev = "53377fd32e97dfe0f2cc0a54da3752dd07daa605" }
 fs-format-toml         = { git = "https://github.com/FreeSynergy-Net/fs-format-toml",         rev = "96e52608aed4545a5e0c278c0b758d295df6c769" }
 fs-object-path         = { git = "https://github.com/FreeSynergy-Net/fs-object-path",         rev = "7ffddf5c02b55424233dd0a2cd6012eadebce36c" }
-fs-format-fsp          = { git = "https://github.com/FreeSynergy-Net/fs-format-fsp", rev = "66437da8727fbcc94e841bd5be9381174c3cacc2" }
+fs-format-fsp          = { git = "https://github.com/FreeSynergy-Net/fs-format-fsp", rev = "7cd0445d17d3f18b868e9cee5e6852e891065bb1" }
 fs-formats-finding     = { git = "https://github.com/FreeSynergy-Net/fs-module-formats",      rev = "daab137f26487b74ad8bd3abd59ad957e6304ac6" }
 fs-formats-embeds      = { git = "https://github.com/FreeSynergy-Net/fs-module-formats",      rev = "daab137f26487b74ad8bd3abd59ad957e6304ac6" }
 
 # The language tag crate (C8): pushed branch unreviewed/first-landing; it needs fs-object 0.9.0 (not indexed yet): this repo at the pushed head c2-pin-members-11.
 fs-object-language-tag = { git = "https://github.com/FreeSynergy-Net/fs-object-language-tag", rev = "2cc85c6bb946c27a2e6cbf3b6485195e7a1d4946" }
-fs-object = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "5b584ff5d69b5f0e58851db5e8286388edfe4d5d" }
-fs-core-object-host = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "5b584ff5d69b5f0e58851db5e8286388edfe4d5d" }
-fs-core-object-content-disk = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "5b584ff5d69b5f0e58851db5e8286388edfe4d5d" }
-fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "5b584ff5d69b5f0e58851db5e8286388edfe4d5d" }
-fs-object-kit = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "5b584ff5d69b5f0e58851db5e8286388edfe4d5d" }
-fs-core-object-text = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "5b584ff5d69b5f0e58851db5e8286388edfe4d5d" }
+fs-object = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "2de0866ab7d3c057e91dfff7a26b59a426471309" }
+fs-core-object-host = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "2de0866ab7d3c057e91dfff7a26b59a426471309" }
+fs-core-object-content-disk = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "2de0866ab7d3c057e91dfff7a26b59a426471309" }
+fs-objects = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "2de0866ab7d3c057e91dfff7a26b59a426471309" }
+fs-object-kit = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "2de0866ab7d3c057e91dfff7a26b59a426471309" }
+fs-core-object-text = { git = "https://github.com/FreeSynergy-Net/fs-core-object", rev = "2de0866ab7d3c057e91dfff7a26b59a426471309" }
