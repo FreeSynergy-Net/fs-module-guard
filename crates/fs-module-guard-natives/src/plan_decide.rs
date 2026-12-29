@@ -9,8 +9,9 @@ use crate::{Mode, Standing, standing};
 /// `decide`: the person who invited the AI seat answers the question of one call of that seat, once: `approve` or `refuse`.
 ///
 /// # Errors
-/// [`WordFault::DecisionInvalid`], [`WordFault::NoQuestion`] (no such call, or it left the stage `question`), [`WordFault::NotInvited`] (the
-/// seat holds no active invitation), [`WordFault::NotYours`] (another person invited the seat).
+/// [`WordFault::DecisionInvalid`]; [`WordFault::NoQuestion`] for no such call, a call that left the stage `question`, and a call of a seat the person did
+/// not invite (the same answer, so nobody learns that another person's seat is waiting); then [`WordFault::DigestMismatch`], [`WordFault::Stopped`] and
+/// [`WordFault::RiskNotReleasable`] for the person who owns the seat.
 pub(crate) fn decide(
     s: &Snapshot,
     proof: &Proven,
@@ -28,6 +29,16 @@ pub(crate) fn decide(
         .iter()
         .find(|c| c.call_id == call_id && c.stage == "question")
         .ok_or(WordFault::NoQuestion)?;
+    // A call of a seat the person did not invite (or of a seat nobody holds any more) answers exactly like no waiting call: nobody learns that
+    // another person's seat is waiting. This is checked FIRST, before the digest, the mode or the risk can tell anything.
+    let owned = s.invitations.iter().any(|i| {
+        i.participant == call.caller
+            && standing(i.ended_at) == Standing::Active
+            && i.by == proof.person()
+    });
+    if !owned {
+        return Err(WordFault::NoQuestion);
+    }
     // The approval names the very call it saw.
     if call.digest != digest {
         return Err(WordFault::DigestMismatch);
@@ -40,14 +51,6 @@ pub(crate) fn decide(
         if !RISKS.contains(&call.risk.as_str()) {
             return Err(WordFault::RiskNotReleasable);
         }
-    }
-    let invitation = s
-        .invitations
-        .iter()
-        .find(|i| i.participant == call.caller && standing(i.ended_at) == Standing::Active)
-        .ok_or(WordFault::NotInvited)?;
-    if invitation.by != proof.person() {
-        return Err(WordFault::NotYours);
     }
     Ok(Plan {
         writes: vec![Write::SetStage {

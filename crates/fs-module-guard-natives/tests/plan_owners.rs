@@ -128,16 +128,20 @@ fn only_the_inviter_of_the_seat_decides_a_waiting_question_once() {
         deciding(&s, A, "c9", "approve").unwrap_err(),
         WordFault::NoQuestion
     );
-    // Bob did not invite the seat.
+    // Bob did not invite the seat: the call answers like no call at all, whatever he names (no digest oracle).
     assert_eq!(
         deciding(&s, B, "c1", "approve").unwrap_err(),
-        WordFault::NotYours
+        WordFault::NoQuestion
     );
-    // The seat lost its invitation: nobody decides for it.
+    assert_eq!(
+        deciding_with(&s, B, "c1", "approve", "another-digest").unwrap_err(),
+        WordFault::NoQuestion
+    );
+    // The seat lost its invitation: nobody decides for it, and it answers like no call.
     s.invitations[0].ended_at = Some(NOW - 1);
     assert_eq!(
         deciding(&s, A, "c1", "approve").unwrap_err(),
-        WordFault::NotInvited
+        WordFault::NoQuestion
     );
 }
 
