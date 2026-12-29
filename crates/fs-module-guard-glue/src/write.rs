@@ -10,7 +10,11 @@ use crate::{Actors, GlueFault};
 
 /// Lower-case hex of bytes (the challenge row holds its value as text).
 pub(crate) fn hex_of(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    use std::fmt::Write as _;
+    bytes.iter().fold(String::new(), |mut out, b| {
+        let _ = write!(out, "{b:02x}");
+        out
+    })
 }
 
 /// The bytes of a hex text; a value that is not hex gives nothing (so it matches no challenge).
@@ -128,21 +132,20 @@ pub(crate) fn to_writes(
                     ("mode".to_owned(), word.to_owned()),
                     ("stopped-by".to_owned(), stopped_by),
                 ];
-                match records.iter().find(|(k, _)| *k == "GuardMode") {
-                    Some((_, row)) => out.push(ModuleWrite::Update {
+                if let Some((_, row)) = records.iter().find(|(k, _)| *k == "GuardMode") {
+                    out.push(ModuleWrite::Update {
                         kind: "GuardMode".to_owned(),
                         id: row.id,
                         expect: row.revision,
                         fields,
-                    }),
-                    None => {
-                        let mut all = fields;
-                        all.push(("marker".to_owned(), "guard".to_owned()));
-                        out.push(ModuleWrite::Create {
-                            kind: "GuardMode".to_owned(),
-                            fields: all,
-                        });
-                    }
+                    });
+                } else {
+                    let mut all = fields;
+                    all.push(("marker".to_owned(), "guard".to_owned()));
+                    out.push(ModuleWrite::Create {
+                        kind: "GuardMode".to_owned(),
+                        fields: all,
+                    });
                 }
             }
         }
@@ -186,10 +189,10 @@ pub(crate) fn guards(
             ("public-key", word.public_key.to_owned()),
         ],
     )?;
-    if word.name == "guard.release" {
-        if let Some((_, seat)) = word.args.iter().find(|(n, _)| *n == "participant") {
-            guard("Invitation", &[("participant", (*seat).to_owned())])?;
-        }
+    if word.name == "guard.release"
+        && let Some((_, seat)) = word.args.iter().find(|(n, _)| *n == "participant")
+    {
+        guard("Invitation", &[("participant", (*seat).to_owned())])?;
     }
     Ok(out)
 }
