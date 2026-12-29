@@ -11,7 +11,6 @@ contract_version = "0.1.0"
 scope = "own-contract"
 form_source_level = 2
 provides = ["guard"]
-commands = []
 requires = [{ "module" = "messages", "required" = true, "at_least" = "0.1.0" }]
 
 # A person's device key: public only.
@@ -122,3 +121,214 @@ field = [
   { name = "risk", basic = "choice", choices = ["reads-only", "changes", "acts-for-person", "destroys", "unknown"], label = "guard.risk" },
   { name = "program", basic = "text", label = "guard.program" },
 ]
+
+# The human-only words of the guard (H3): each is a person's own hand with a device proof, answered by a native of `fs-module-guard-natives` that writes the
+# kinds above through the host's module words. No run and no AI seat may start one (`human_only`). Their `call` is the module word line every module sheet uses.
+
+[[commands]]
+capability = "guard.invite"
+object = "Invitation"
+activity = "Create"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.invite"
+access = "write"
+help = { text = "guard.help.invite", topic = "guard-invite" }
+
+[[commands.params]]
+path = "participant"
+type = "text"
+required = true
+label = "guard.participant"
+order = 1
+
+[[commands]]
+capability = "guard.uninvite"
+object = "Invitation"
+activity = "Update"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.uninvite"
+access = "write"
+help = { text = "guard.help.uninvite", topic = "guard-uninvite" }
+
+[[commands.params]]
+path = "participant"
+type = "text"
+required = true
+label = "guard.participant"
+order = 1
+
+[[commands]]
+capability = "guard.release"
+object = "Release"
+activity = "Create"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.release"
+access = "write"
+help = { text = "guard.help.release", topic = "guard-release" }
+
+[[commands.params]]
+path = "participant"
+type = "text"
+required = true
+label = "guard.participant"
+order = 1
+
+[[commands.params]]
+path = "program"
+type = "text"
+required = true
+label = "guard.program"
+order = 2
+
+[[commands.params]]
+path = "risk"
+type = "text"
+required = true
+label = "guard.risk"
+order = 3
+
+[[commands]]
+capability = "guard.revoke"
+object = "Release"
+activity = "Update"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.revoke"
+access = "write"
+help = { text = "guard.help.revoke", topic = "guard-revoke" }
+
+[[commands.params]]
+path = "participant"
+type = "text"
+required = true
+label = "guard.participant"
+order = 1
+
+[[commands.params]]
+path = "program"
+type = "text"
+required = true
+label = "guard.program"
+order = 2
+
+[[commands.params]]
+path = "risk"
+type = "text"
+required = true
+label = "guard.risk"
+order = 3
+
+[[commands]]
+capability = "guard.revoke-program"
+object = "Release"
+activity = "Update"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.revoke-program"
+access = "write"
+help = { text = "guard.help.revoke-program", topic = "guard-revoke-program" }
+
+[[commands.params]]
+path = "program"
+type = "text"
+required = true
+label = "guard.program"
+order = 1
+
+[[commands]]
+capability = "guard.stop"
+object = "GuardMode"
+activity = "Update"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.stop"
+access = "write"
+help = { text = "guard.help.stop", topic = "guard-stop" }
+
+[[commands]]
+capability = "guard.reopen"
+object = "GuardMode"
+activity = "Update"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.reopen"
+access = "write"
+help = { text = "guard.help.reopen", topic = "guard-reopen" }
+
+[[commands]]
+capability = "guard.decide"
+object = "GuardCall"
+activity = "Update"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.decide"
+access = "write"
+help = { text = "guard.help.decide", topic = "guard-decide" }
+
+[[commands.params]]
+path = "callId"
+type = "text"
+required = true
+label = "guard.callId"
+order = 1
+
+[[commands.params]]
+path = "decision"
+type = "text"
+required = true
+label = "guard.decision"
+order = 2
+
+[[commands]]
+capability = "guard.enrol"
+object = "DeviceKey"
+activity = "Create"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.enrol"
+access = "write"
+help = { text = "guard.help.enrol", topic = "guard-enrol" }
+
+[[commands.params]]
+path = "publicKey"
+type = "text"
+required = true
+label = "guard.publicKey"
+order = 1
+
+[[commands]]
+capability = "guard.remove-device"
+object = "DeviceKey"
+activity = "Update"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.remove-device"
+access = "write"
+help = { text = "guard.help.remove-device", topic = "guard-remove-device" }
+
+[[commands.params]]
+path = "publicKey"
+type = "text"
+required = true
+label = "guard.publicKey"
+order = 1
+
+[[commands]]
+capability = "guard.recover"
+object = "DeviceKey"
+activity = "Create"
+human_only = true
+call = "FormSource.invoke"
+label = "guard.cmd.recover"
+access = "write"
+help = { text = "guard.help.recover", topic = "guard-recover" }
+
+[[commands.params]]
+path = "publicKey"
+type = "text"
+required = true
+label = "guard.publicKey"
+order = 1

@@ -85,3 +85,42 @@ fn guard_reads_no_message_body() {}
 #[test]
 #[ignore = "H4: AiGate cannot reach the guard (door down, not installed, unreadable refusal): the AI call is refused with a stable code"]
 fn guard_unreachable_refuses_the_ai_call_with_a_stable_code() {}
+
+const WORDS: [&str; 11] = [
+    "guard.invite",
+    "guard.uninvite",
+    "guard.release",
+    "guard.revoke",
+    "guard.revoke-program",
+    "guard.stop",
+    "guard.reopen",
+    "guard.decide",
+    "guard.enrol",
+    "guard.remove-device",
+    "guard.recover",
+];
+
+#[test]
+fn guard_every_word_that_changes_the_state_is_a_human_only_write_and_nothing_else_is_declared() {
+    let (_runtime, rig) = rig();
+    let found: Vec<&str> = rig
+        .sheet
+        .commands
+        .iter()
+        .map(|c| c.capability.as_str())
+        .collect();
+    assert_eq!(found, WORDS, "the declared words");
+    for command in &rig.sheet.commands {
+        assert!(
+            command.human_only,
+            "{} must be human-only",
+            command.capability
+        );
+        assert_eq!(
+            format!("{:?}", command.access),
+            "Write",
+            "{} writes",
+            command.capability
+        );
+    }
+}
