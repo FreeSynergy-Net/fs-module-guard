@@ -52,9 +52,8 @@ impl From<WordFault> for GlueFault {
 impl From<fs_core_object_host::Refusal> for GlueFault {
     fn from(refusal: fs_core_object_host::Refusal) -> Self {
         match refusal.code() {
-            "changed" => Self::Changed,
             // A taken unique value (the active seat of another invite, the first mode record, a challenge) means another call won: repeat.
-            "value-taken" => Self::Changed,
+            "changed" | "value-taken" => Self::Changed,
             other => Self::Host(other.to_owned()),
         }
     }
