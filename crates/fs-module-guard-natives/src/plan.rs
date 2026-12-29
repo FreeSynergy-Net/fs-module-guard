@@ -3,7 +3,7 @@
 //!
 //! Pattern: Command planner.
 
-use crate::plan_types::{Device, Plan, RISKS, Release, Snapshot, WordFault, Write};
+use crate::plan_types::{Device, Plan, RISKS, Release, Snapshot, WordFault, Write, seat_name_ok};
 use crate::proof::{DeviceCheck, Proven};
 use crate::{Mode, Standing, end, standing};
 
@@ -42,8 +42,9 @@ pub(crate) fn invite(
     participant: &str,
     now: i64,
 ) -> Result<Plan, WordFault> {
-    // The seat name is the unique key of the active invitation; an ended invitation holds `ended:<id>`, which no seat name may equal.
-    if participant.is_empty() || participant.contains(':') {
+    // The seat name is the unique key of the active invitation; an ended invitation holds `ended:<id>`, which no seat name may equal. An allow
+    // list (letters, digits, `-`, `_`, `.`) and a length bound keep every other character out of the key.
+    if !seat_name_ok(participant) {
         return Err(WordFault::ParticipantInvalid);
     }
     if s.invitations

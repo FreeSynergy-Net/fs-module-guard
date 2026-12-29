@@ -172,7 +172,7 @@ pub enum WordFault {
     NotYours,
     /// A risk class a person may not release.
     RiskInvalid,
-    /// A seat name that is empty or holds a `:` (a seat name never equals the tag that marks an ended invitation).
+    /// A seat name that is empty, longer than 64 characters or holds a character other than a letter, a digit, `-`, `_` or `.` (so it never equals the tag `ended:<id>` that marks an ended invitation).
     ParticipantInvalid,
     /// The guard is stopped.
     Stopped,
@@ -223,4 +223,16 @@ impl WordFault {
             Self::LastDevice => "guard-last-device",
         }
     }
+}
+
+/// The most characters of a seat name.
+pub(crate) const MOST_SEAT_NAME_CHARS: usize = 64;
+
+/// A seat name is 1 to [`MOST_SEAT_NAME_CHARS`] ASCII letters, digits, `-`, `_` or `.`.
+pub(crate) fn seat_name_ok(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MOST_SEAT_NAME_CHARS
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
 }

@@ -21,9 +21,26 @@ fn invite_writes_one_invitation_and_a_second_active_one_is_refused_but_an_ended_
 }
 
 #[test]
+fn invite_takes_a_seat_name_of_the_allowed_characters_up_to_the_bound() {
+    let s = state();
+    for name in ["a", "Seat_1.b-2", "a".repeat(64).as_str()] {
+        assert!(inv(&s, A, name).is_ok(), "{name:?}");
+    }
+}
+
+#[test]
 fn invite_refuses_a_seat_name_that_is_empty_or_could_equal_an_ended_tag() {
     let s = state();
-    for name in ["", "ended:7", "a:b"] {
+    let long = "a".repeat(65);
+    for name in [
+        "",
+        "ended:7",
+        "a:b",
+        "a b",
+        "a/b",
+        "caf\u{e9}",
+        long.as_str(),
+    ] {
         assert_eq!(
             inv(&s, A, name).unwrap_err(),
             WordFault::ParticipantInvalid,
