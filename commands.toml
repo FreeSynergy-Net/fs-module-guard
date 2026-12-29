@@ -315,20 +315,3 @@ type = "text"
 required = true
 label = "guard.publicKey"
 order = 1
-
-[[commands]]
-capability = "guard.recover"
-object = "DeviceKey"
-activity = "Create"
-human_only = true
-call = "FormSource.invoke"
-label = "guard.cmd.recover"
-access = "write"
-help = { text = "guard.help.recover", topic = "guard-recover" }
-
-[[commands.params]]
-path = "publicKey"
-type = "text"
-required = true
-label = "guard.publicKey"
-order = 1

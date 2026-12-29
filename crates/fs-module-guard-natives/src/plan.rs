@@ -3,7 +3,8 @@
 //!
 //! Pattern: Command planner.
 
-use crate::plan_types::{Device, Plan, Proven, RISKS, Release, Snapshot, WordFault, Write};
+use crate::plan_types::{Device, Plan, RISKS, Release, Snapshot, WordFault, Write};
+use crate::proof::Proven;
 use crate::{Mode, Standing, end, standing};
 
 fn counts(ended_at: Option<i64>) -> bool {
@@ -37,9 +38,8 @@ fn key_ok(key: &str) -> bool {
 /// [`WordFault::AlreadyInvited`].
 pub fn invite(
     s: &Snapshot,
-    _: &Proven,
+    proof: &Proven,
     participant: &str,
-    by: &str,
     now: i64,
 ) -> Result<Plan, WordFault> {
     if s.invitations
@@ -50,7 +50,7 @@ pub fn invite(
     }
     let fields = vec![
         ("participant", participant.to_owned()),
-        ("by", by.to_owned()),
+        ("by", proof.person().to_owned()),
         ("at", now.to_string()),
     ];
     Ok(Plan {
@@ -98,9 +98,8 @@ pub fn uninvite(s: &Snapshot, _: &Proven, participant: &str, now: i64) -> Result
 /// [`WordFault::Stopped`], [`WordFault::RiskInvalid`], [`WordFault::NotInvited`], [`WordFault::AlreadyReleased`].
 pub fn release(
     s: &Snapshot,
-    _: &Proven,
+    proof: &Proven,
     who: (&str, &str, &str),
-    by: &str,
     now: i64,
 ) -> Result<Plan, WordFault> {
     let (participant, program, risk) = who;
@@ -126,7 +125,7 @@ pub fn release(
         ("participant", participant.to_owned()),
         ("program", program.to_owned()),
         ("risk", risk.to_owned()),
-        ("by", by.to_owned()),
+        ("by", proof.person().to_owned()),
         ("at", now.to_string()),
     ];
     Ok(Plan {
@@ -202,22 +201,20 @@ pub fn set_mode(s: &Snapshot, _: &Proven, to: Mode) -> Result<Plan, WordFault> {
     })
 }
 
-/// `enrol`: a person adds a device key; the key must be new.
+/// `enrol`: a person adds a device key, signed by one of their ACTIVE devices (the first device comes only through recovery, which is not offered
+/// yet). A key that was ever enrolled, ended ones included, is never enrolled again.
 ///
 /// # Errors
 /// [`WordFault::KeyInvalid`], [`WordFault::KeyKnown`].
-pub fn enrol(s: &Snapshot, _: &Proven, person: &str, key: &str) -> Result<Plan, WordFault> {
+pub fn enrol(s: &Snapshot, proof: &Proven, key: &str) -> Result<Plan, WordFault> {
     if !key_ok(key) {
         return Err(WordFault::KeyInvalid);
     }
-    if s.devices
-        .iter()
-        .any(|d| d.public_key == key && counts(d.ended_at))
-    {
+    if s.devices.iter().any(|d| d.public_key == key) {
         return Err(WordFault::KeyKnown);
     }
     let fields = vec![
-        ("person", person.to_owned()),
+        ("person", proof.person().to_owned()),
         ("key-type", "ed25519".to_owned()),
         ("public-key", key.to_owned()),
     ];
@@ -230,17 +227,12 @@ pub fn enrol(s: &Snapshot, _: &Proven, person: &str, key: &str) -> Result<Plan, 
     })
 }
 
-/// `remove-device`: ends one key of the person, never the last one.
+/// `remove-device`: ends one active key of the person who signed, never the last one.
 ///
 /// # Errors
 /// [`WordFault::KeyUnknown`], [`WordFault::LastDevice`].
-pub fn remove_device(
-    s: &Snapshot,
-    _: &Proven,
-    person: &str,
-    key: &str,
-    now: i64,
-) -> Result<Plan, WordFault> {
+pub fn remove_device(s: &Snapshot, proof: &Proven, key: &str, now: i64) -> Result<Plan, WordFault> {
+    let person = proof.person();
     let mine = |d: &&Device| d.person == person && counts(d.ended_at);
     if !s.devices.iter().filter(mine).any(|d| d.public_key == key) {
         return Err(WordFault::KeyUnknown);
@@ -259,20 +251,4 @@ pub fn remove_device(
         )],
         event: "device-removed",
     })
-}
-
-/// `recover`: a person with no device enrols a new one (the proof is the recovery the platform made, checked by the glue).
-///
-/// # Errors
-/// [`WordFault::HasDevice`], [`WordFault::KeyInvalid`].
-pub fn recover(s: &Snapshot, p: &Proven, person: &str, key: &str) -> Result<Plan, WordFault> {
-    if s.devices
-        .iter()
-        .any(|d| d.person == person && counts(d.ended_at))
-    {
-        return Err(WordFault::HasDevice);
-    }
-    let mut plan = enrol(s, p, person, key)?;
-    plan.event = "recovered";
-    Ok(plan)
 }

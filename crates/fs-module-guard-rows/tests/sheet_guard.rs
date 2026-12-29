@@ -86,7 +86,7 @@ fn guard_reads_no_message_body() {}
 #[ignore = "H4: AiGate cannot reach the guard (door down, not installed, unreadable refusal): the AI call is refused with a stable code"]
 fn guard_unreachable_refuses_the_ai_call_with_a_stable_code() {}
 
-const WORDS: [&str; 11] = [
+const WORDS: [&str; 10] = [
     "guard.invite",
     "guard.uninvite",
     "guard.release",
@@ -97,7 +97,6 @@ const WORDS: [&str; 11] = [
     "guard.decide",
     "guard.enrol",
     "guard.remove-device",
-    "guard.recover",
 ];
 
 #[test]

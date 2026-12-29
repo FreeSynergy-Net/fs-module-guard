@@ -7,24 +7,6 @@ use crate::Mode;
 /// What a person asks of the guard: the one risk classes a person may release.
 pub const RISKS: [&str; 2] = ["reads-only", "changes"];
 
-/// The proof that a device of the person signed this very call. Only [`Proven::after_check`] makes one: a word cannot be planned without it.
-#[derive(Debug)]
-pub struct Proven(());
-
-impl Proven {
-    /// The witness of a device check that came out `verified`.
-    ///
-    /// # Errors
-    /// [`WordFault::ProofMissing`] when the check did not verify.
-    pub const fn after_check(verified: bool) -> Result<Self, WordFault> {
-        if verified {
-            Ok(Self(()))
-        } else {
-            Err(WordFault::ProofMissing)
-        }
-    }
-}
-
 /// One invitation as the plan reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invitation {
@@ -107,7 +89,7 @@ pub struct Plan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum WordFault {
-    /// No device proof.
+    /// No proof of a device of this person: the key is no active device of the person, or the signature does not verify.
     ProofMissing,
     /// The seat is invited already.
     AlreadyInvited,
@@ -125,14 +107,12 @@ pub enum WordFault {
     ModeUnchanged,
     /// A device key that is not 64 lower-case hex characters.
     KeyInvalid,
-    /// The device key is enrolled already.
+    /// The device key is known: enrolled already, or enrolled once and ended (an ended key never comes back).
     KeyKnown,
     /// No such device key.
     KeyUnknown,
     /// The last device may not be removed (recovery is the way back in).
     LastDevice,
-    /// The person has a device; recovery is only for a person with none.
-    HasDevice,
 }
 
 impl WordFault {
@@ -152,7 +132,6 @@ impl WordFault {
             Self::KeyKnown => "guard-key-known",
             Self::KeyUnknown => "guard-key-unknown",
             Self::LastDevice => "guard-last-device",
-            Self::HasDevice => "guard-has-device",
         }
     }
 }
