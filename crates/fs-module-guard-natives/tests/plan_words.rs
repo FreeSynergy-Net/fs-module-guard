@@ -21,6 +21,18 @@ fn invite_writes_one_invitation_and_a_second_active_one_is_refused_but_an_ended_
 }
 
 #[test]
+fn invite_refuses_a_seat_name_that_is_empty_or_could_equal_an_ended_tag() {
+    let s = state();
+    for name in ["", "ended:7", "a:b"] {
+        assert_eq!(
+            inv(&s, A, name).unwrap_err(),
+            WordFault::ParticipantInvalid,
+            "{name:?}"
+        );
+    }
+}
+
+#[test]
 fn uninvite_ends_the_invitation_and_every_active_release_of_the_seat_and_nothing_of_another() {
     let mut s = state();
     s.invitations.push(invited("seat-1", ALICE, None));

@@ -35,13 +35,17 @@ fn key_ok(key: &str) -> bool {
 /// `invite`: a person invites an AI seat; one active invitation per seat.
 ///
 /// # Errors
-/// [`WordFault::AlreadyInvited`].
+/// [`WordFault::ParticipantInvalid`], [`WordFault::AlreadyInvited`].
 pub(crate) fn invite(
     s: &Snapshot,
     proof: &Proven,
     participant: &str,
     now: i64,
 ) -> Result<Plan, WordFault> {
+    // The seat name is the unique key of the active invitation; an ended invitation holds `ended:<id>`, which no seat name may equal.
+    if participant.is_empty() || participant.contains(':') {
+        return Err(WordFault::ParticipantInvalid);
+    }
     if s.invitations
         .iter()
         .any(|i| i.participant == participant && counts(i.ended_at))

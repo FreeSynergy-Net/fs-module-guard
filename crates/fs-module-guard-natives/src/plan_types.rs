@@ -172,6 +172,8 @@ pub enum WordFault {
     NotYours,
     /// A risk class a person may not release.
     RiskInvalid,
+    /// A seat name that is empty or holds a `:` (a seat name never equals the tag that marks an ended invitation).
+    ParticipantInvalid,
     /// The guard is stopped.
     Stopped,
     /// The very release exists already.
@@ -210,6 +212,7 @@ impl WordFault {
             Self::DigestMismatch => "guard-digest-mismatch",
             Self::NotYours => "guard-not-yours",
             Self::RiskInvalid => "guard-risk-invalid",
+            Self::ParticipantInvalid => "guard-participant-invalid",
             Self::Stopped => "guard-stopped",
             Self::AlreadyReleased => "guard-already-released",
             Self::NotReleased => "guard-not-released",
