@@ -349,9 +349,10 @@ async fn every_word_that_writes_a_word_written_column_is_accepted_by_the_host() 
         let challenge = issue(&rig, &map, &human, &seat, now).await;
         let signature = call_message(GUARD, name, args, &challenge);
         let w = word(name, args, &challenge, &signature);
+        let answer = run(&rig, &map, &human, &seat, &w, now).await;
         assert!(
-            run(&rig, &map, &human, &seat, &w, now).await.is_ok(),
-            "{name} (round {round}) is accepted"
+            answer.is_ok(),
+            "{name} (round {round}) is accepted, got {answer:?}"
         );
     }
     // ended-at on an invitation, a release and a device key, and the mode record, were all written by the words.
