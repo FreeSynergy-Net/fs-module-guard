@@ -1,4 +1,4 @@
-# Source of the Guard module's sheet (the state of the AI guard on the object host): eight kinds.
+# Source of the Guard module's sheet (the state of the AI guard on the object host): ten kinds.
 # Every kind has ONLY the read word set `records.read`: no generic create or update, no `records.trash`, no `records.versions`, so no delete, no restore and no undo
 # word exists for the guard's state. Ending a record (uninvite, revoke, remove-device) is an UPDATE of `endedAt`, set once by the module's word and never cleared; a record with `endedAt` counts as absent for every decision. The append-only kinds (`guard-log`, and with H3 `call`, `consent`) will also refuse `update` through the host's `absent` policy (the key is added when the host offers it). The words that change this state are human-only words with a
 # device proof checked by the native before the write (heads H3, H4); H1 is the shape and the rows that name what is still missing.
@@ -141,6 +141,37 @@ field = [
   { name = "profile", basic = "text", label = "guard.profile" },
   { name = "risk", basic = "choice", choices = ["reads-only", "changes", "acts-for-person", "destroys", "unknown"], label = "guard.risk" },
   { name = "program", basic = "text", label = "guard.program" },
+]
+
+# A name on the security list of the release tool: what the org counts as security-relevant (a repository, a crate, or every name with a prefix). A fact the
+# review-depth operator of the decision module reads ("the repository is on the security list"); the list itself stays the one source until this kind is
+# loaded from it by the module's own word, so no fact is ever in two places. Changing it is a security change: two advisor rows on the head.
+[[kinds]]
+kind = "security-list-entry"
+object = "SecurityListEntry"
+names = "name"
+label = "guard.security-list-entry"
+sets = [{ "set" = "records.read", "version" = 1 }]
+field = [
+  { name = "name", basic = "text", required = true, unique = true, label = "guard.security-list-name" },
+  { name = "matches", basic = "choice", choices = ["repository", "crate", "prefix"], required = true, label = "guard.security-list-matches" },
+  { name = "reason", basic = "text", required = true, label = "guard.security-list-reason" },
+]
+
+# A frozen repository: it takes no pin, no rename and no value switch in a landing unless the head is the conversion itself (fixes, kit rows, checklist and
+# docs land as always). A fact of the review-depth operator ("the repository is frozen"); the list of the release tool is the one source until the module's
+# own word loads this kind from it. Leaving the list is an unfreeze: two advisor rows on the head, with the reason.
+[[kinds]]
+kind = "frozen-repository"
+object = "FrozenRepository"
+names = "name"
+label = "guard.frozen-repository"
+sets = [{ "set" = "records.read", "version" = 1 }]
+field = [
+  { name = "name", basic = "text", required = true, unique = true, label = "guard.frozen-name" },
+  { name = "class", basic = "choice", choices = ["sheet", "sheet-natives"], required = true, label = "guard.frozen-class" },
+  { name = "since", basic = "date", required = true, label = "guard.frozen-since" },
+  { name = "valueSwitches", basic = "text", multiple = true, max = 32, label = "guard.frozen-value-switches" },
 ]
 
 # The human-only words of the guard (H3): each is a person's own hand with a device proof, answered by a native of `fs-module-guard-natives` that writes the
