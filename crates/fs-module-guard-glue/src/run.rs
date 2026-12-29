@@ -31,10 +31,23 @@ pub struct Guard<'a> {
     pub entropy: &'a dyn Entropy,
 }
 
-/// The source of random bytes (the composition root's: the operating system's generator); never a caller's value.
+/// The source of random bytes (the composition root's: [`OsEntropy`]); never a caller's value.
 pub trait Entropy {
     /// `n` random bytes.
     fn bytes(&self, n: usize) -> Vec<u8>;
+}
+
+/// The operating system's generator (`getrandom`): the only source a running guard uses. A host that cannot give random bytes stops the guard
+/// (a challenge from a weak source would make every signature replayable), so it never answers a guess.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OsEntropy;
+
+impl Entropy for OsEntropy {
+    fn bytes(&self, n: usize) -> Vec<u8> {
+        let mut out = vec![0_u8; n];
+        getrandom::fill(&mut out).expect("the operating system gives random bytes");
+        out
+    }
 }
 
 /// A word call as the person's device signed it.

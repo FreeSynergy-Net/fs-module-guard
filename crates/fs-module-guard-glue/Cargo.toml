@@ -16,6 +16,7 @@ fs-core-door-client = { version = "0.1.0", registry = "freesynergy" }
 fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
 fs-core-value = { version = "0.4.0", registry = "freesynergy" }
 fs-objects = { version = "0.9.0", registry = "freesynergy" }
+getrandom = "0.3"
 
 [dev-dependencies]
 fs-object-kit = { version = "0.9.0", registry = "freesynergy" }

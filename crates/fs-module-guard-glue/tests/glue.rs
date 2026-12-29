@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 use fs_core_contract::Acting;
-use fs_module_guard_glue::{Actors, Entropy, Guard, Word};
+use fs_module_guard_glue::{Actors, Entropy, Guard, OsEntropy, Word};
 use fs_module_guard_natives::{DeviceCheck, call_message};
 use fs_object_kit::Rig;
 use fs_object_kit::door::{call, me, person};
@@ -249,4 +249,14 @@ async fn a_call_that_is_no_persons_hand_a_seat_of_another_person_and_a_bad_signa
     for kind in ["Invitation", "GuardLog"] {
         assert_eq!(count(&rig, kind, &seat).await, 0, "{kind}");
     }
+}
+
+#[test]
+fn the_operating_system_source_gives_fresh_bytes_every_time() {
+    let (a, b) = (OsEntropy.bytes(16), OsEntropy.bytes(16));
+    assert_eq!((a.len(), b.len()), (16, 16));
+    assert_ne!(a, b, "two challenges never repeat");
+    assert_ne!(a, vec![0_u8; 16]);
+    // The fixed source of the other rows is not what a running guard uses.
+    assert_eq!(Fixed.bytes(16), Fixed.bytes(16));
 }

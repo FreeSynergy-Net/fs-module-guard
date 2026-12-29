@@ -18,4 +18,4 @@ mod write;
 
 pub use fault::GlueFault;
 pub use person::Actors;
-pub use run::{Entropy, Guard, Word};
+pub use run::{Entropy, Guard, OsEntropy, Word};
