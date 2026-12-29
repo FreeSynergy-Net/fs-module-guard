@@ -157,11 +157,16 @@ pub(crate) fn to_writes(
             Write::End { kind, select, at } => {
                 let row =
                     locate(records, kind_name(kind), select, actors).ok_or(GlueFault::Changed)?;
+                let mut fields = vec![("ended-at".to_owned(), at.to_string())];
+                if *kind == "invitation" {
+                    // The seat is free to be invited again: the unique key of the active invitation takes a tag no seat can equal.
+                    fields.push(("active-seat".to_owned(), format!("ended:{}", row.id)));
+                }
                 out.push(ModuleWrite::Update {
                     kind: kind_name(kind).to_owned(),
                     id: row.id,
                     expect: row.revision,
-                    fields: vec![("ended-at".to_owned(), at.to_string())],
+                    fields,
                 });
             }
             Write::SetStage { call_id, stage } => {

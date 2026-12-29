@@ -33,20 +33,20 @@ pub struct Guard<'a> {
 
 /// The source of random bytes (the composition root's: [`OsEntropy`]); never a caller's value.
 pub trait Entropy {
-    /// `n` random bytes.
-    fn bytes(&self, n: usize) -> Vec<u8>;
+    /// `n` random bytes, or `None` when the source failed (the guard then issues nothing).
+    fn bytes(&self, n: usize) -> Option<Vec<u8>>;
 }
 
 /// The operating system's generator (`getrandom`): the only source a running guard uses. A host that cannot give random bytes stops the guard
-/// (a challenge from a weak source would make every signature replayable), so it never answers a guess.
+/// (a challenge from a weak source would make every signature replayable): no challenge is issued, `guard-entropy-failed`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct OsEntropy;
 
 impl Entropy for OsEntropy {
-    fn bytes(&self, n: usize) -> Vec<u8> {
+    fn bytes(&self, n: usize) -> Option<Vec<u8>> {
         let mut out = vec![0_u8; n];
-        getrandom::fill(&mut out).expect("the operating system gives random bytes");
-        out
+        getrandom::fill(&mut out).ok()?;
+        Some(out)
     }
 }
 
@@ -174,7 +174,10 @@ impl Guard<'_> {
             return Err(GlueFault::SeatMismatch);
         }
         let loaded = load(self.host, self.key, seat, self.actors).await?;
-        let value = self.entropy.bytes(MIN_CHALLENGE);
+        let value = self
+            .entropy
+            .bytes(MIN_CHALLENGE)
+            .ok_or(GlueFault::EntropyFailed)?;
         let plan = issue(&loaded.snapshot, value.clone(), now)?;
         let writes = to_writes(&plan, &loaded.records, self.actors, &person, now)?;
         self.host.module_unit(self.key, &writes, grant, now).await?;

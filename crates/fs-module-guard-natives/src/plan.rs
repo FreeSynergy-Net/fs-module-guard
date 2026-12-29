@@ -48,10 +48,13 @@ pub(crate) fn invite(
     {
         return Err(WordFault::AlreadyInvited);
     }
+    // `active-seat` is the unique key of the ACTIVE invitation of a seat: two invites at once cannot both commit; the ending replaces it by a tag
+    // that no seat can equal (the glue writes `ended:<id>`).
     let fields = vec![
         ("participant", participant.to_owned()),
         ("by", proof.person().to_owned()),
         ("at", now.to_string()),
+        ("active-seat", participant.to_owned()),
     ];
     Ok(Plan {
         writes: vec![Write::Create {

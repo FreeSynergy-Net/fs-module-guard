@@ -18,6 +18,8 @@ pub enum GlueFault {
     WordUnknown,
     /// A person has no actor record, or an actor record has no person: the words cannot name them.
     ActorUnknown,
+    /// The source of random bytes failed: no challenge is issued.
+    EntropyFailed,
     /// The state changed between the read and the write (a revision moved): the call may be repeated with a new challenge.
     Changed,
     /// The host refused for another reason (its code).
@@ -35,6 +37,7 @@ impl GlueFault {
             Self::WordUnknown => "guard-word-unknown",
             Self::ActorUnknown => "guard-actor-unknown",
             Self::Changed => "guard-changed",
+            Self::EntropyFailed => "guard-entropy-failed",
             Self::Host(code) => code.as_str(),
         }
     }
@@ -50,8 +53,8 @@ impl From<fs_core_object_host::Refusal> for GlueFault {
     fn from(refusal: fs_core_object_host::Refusal) -> Self {
         match refusal.code() {
             "changed" => Self::Changed,
-            // A taken unique value is the one used challenge row of the unit: a replay.
-            "value-taken" => Self::Plan(WordFault::ChallengeUsed),
+            // A taken unique value (the active seat of another invite, the first mode record, a challenge) means another call won: repeat.
+            "value-taken" => Self::Changed,
             other => Self::Host(other.to_owned()),
         }
     }

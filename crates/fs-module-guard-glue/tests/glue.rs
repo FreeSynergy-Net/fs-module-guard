@@ -18,14 +18,28 @@ const T0: i64 = 1_794_823_200_000;
 const KEY_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const GUARD: &str = "guard-host-1";
 
-/// A fixed source of bytes: the same 16 bytes every time (a row needs to know the challenge).
-struct Fixed;
+/// A counting source of bytes: every draw differs (a row needs to know the challenge, and the challenge value is unique).
+struct Fixed(std::sync::atomic::AtomicU8);
 
 impl Entropy for Fixed {
-    fn bytes(&self, n: usize) -> Vec<u8> {
-        vec![7; n]
+    fn bytes(&self, n: usize) -> Option<Vec<u8>> {
+        Some(vec![
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            n
+        ])
     }
 }
+
+/// A source that always fails.
+struct Broken;
+
+impl Entropy for Broken {
+    fn bytes(&self, _: usize) -> Option<Vec<u8>> {
+        None
+    }
+}
+
+static COUNTER: Fixed = Fixed(std::sync::atomic::AtomicU8::new(1));
 
 /// A signature is good when it is the message itself.
 struct Fake;
@@ -123,7 +137,7 @@ fn guard<'a>(rig: &'a Rig, map: &'a Map, id: &'a str) -> Guard<'a> {
         check: &Fake,
         actors: map,
         guard_id: id,
-        entropy: &Fixed,
+        entropy: &COUNTER,
     }
 }
 
@@ -254,10 +268,58 @@ async fn a_call_that_is_no_persons_hand_a_seat_of_another_person_and_a_bad_signa
 
 #[test]
 fn the_operating_system_source_gives_fresh_bytes_every_time() {
-    let (a, b) = (OsEntropy.bytes(16), OsEntropy.bytes(16));
+    let (a, b) = (OsEntropy.bytes(16).unwrap(), OsEntropy.bytes(16).unwrap());
     assert_eq!((a.len(), b.len()), (16, 16));
     assert_ne!(a, b, "two challenges never repeat");
     assert_ne!(a, vec![0_u8; 16]);
     // The fixed source of the other rows is not what a running guard uses.
-    assert_eq!(Fixed.bytes(16), Fixed.bytes(16));
+    assert_ne!(COUNTER.bytes(16), COUNTER.bytes(16));
+    assert!(Broken.bytes(16).is_none());
+}
+
+#[tokio::test]
+async fn a_seat_can_be_invited_again_after_the_invitation_ended_any_number_of_times() {
+    let (rig, map, _who) = ready().await;
+    let (human, seat) = (me(8), call(3, Acting::Machine, None, true));
+    let args = [("participant", "seat-1")];
+    for (round, name) in [
+        "guard.invite",
+        "guard.uninvite",
+        "guard.invite",
+        "guard.uninvite",
+        "guard.invite",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let now = T0 + 10 + i64::try_from(round).unwrap();
+        let challenge = issue(&rig, &map, &human, &seat, now).await;
+        let signature = call_message(GUARD, name, &args, &challenge);
+        let w = word(name, &args, &challenge, &signature);
+        assert!(
+            run(&rig, &map, &human, &seat, &w, now).await.is_ok(),
+            "{name} round {round}"
+        );
+    }
+    // Two ended invitations with distinct tags and one active.
+    assert_eq!(count(&rig, "Invitation", &seat).await, 3);
+}
+
+#[tokio::test]
+async fn a_failing_source_of_random_bytes_issues_no_challenge() {
+    let (rig, map, _who) = ready().await;
+    let (human, seat) = (me(8), call(3, Acting::Machine, None, true));
+    let broken = Guard {
+        host: &rig.host,
+        key: &rig.key,
+        check: &Fake,
+        actors: &map,
+        guard_id: GUARD,
+        entropy: &Broken,
+    };
+    let refused = broken
+        .issue_challenge(&human, &seat, &seat.write().unwrap(), T0 + 5)
+        .await;
+    assert_eq!(refused.unwrap_err().code(), "guard-entropy-failed");
+    assert_eq!(count(&rig, "Challenge", &seat).await, 0);
 }

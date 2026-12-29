@@ -36,7 +36,7 @@ object = "Invitation"
 names = "participant"
 label = "guard.invitation"
 sets = [{ "set" = "records.read", "version" = 1 }]
-word_written = ["ended-at"]
+word_written = ["ended-at", "active-seat"]
 field = [
   { name = "participant", basic = "text", required = true, label = "guard.participant" },
   { name = "by", basic = "reference", target = "Actor", required = true, label = "guard.by" },
@@ -44,6 +44,7 @@ field = [
   { name = "pausedUntil", basic = "dateTime", label = "guard.paused-until" },
   { name = "askedSince", basic = "dateTime", label = "guard.asked-since" },
   { name = "asked", basic = "integer", label = "guard.asked" },
+  { name = "activeSeat", basic = "text", read_only = true, unique = true, label = "guard.active-seat" },
   { name = "endedAt", basic = "dateTime", read_only = true, label = "guard.ended-at" },
 ]
 
