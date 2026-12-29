@@ -1,0 +1,18 @@
+[package]
+name = "fs-module-guard-glue"
+description = "The glue of the guard module: reads the guard's state through the object host, checks the device proof, applies a plan in ONE unit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+fs-module-guard-natives = { path = "../fs-module-guard-natives" }
+fs-core-object-host = { version = "0.9.0", registry = "freesynergy" }
+fs-core-door-client = { version = "0.1.0", registry = "freesynergy" }
+fs-core-contract = { version = "0.1.0", registry = "freesynergy" }
+fs-core-value = { version = "0.4.0", registry = "freesynergy" }
+fs-objects = { version = "0.9.0", registry = "freesynergy" }

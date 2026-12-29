@@ -1,0 +1,137 @@
+//! A plan as the writes of ONE host unit: the plan's writes, the challenge row, and the log row.
+//!
+//! Pattern: Translator - the pure plan names records by their field values; here they become host records with their ids and revisions.
+
+use fs_core_object_host::{ModuleWrite, RecordRow};
+use fs_module_guard_natives::{Mode, Plan, Write};
+
+use crate::read::field;
+use crate::{Actors, GlueFault};
+
+/// Lower-case hex of bytes (the challenge row holds its value as text).
+pub(crate) fn hex_of(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The bytes of a hex text; a value that is not hex gives nothing (so it matches no challenge).
+pub(crate) fn unhex(text: &str) -> Vec<u8> {
+    let digits: Option<Vec<u8>> = text.bytes().map(|c| (c as char).to_digit(16).and_then(|d| u8::try_from(d).ok())).collect();
+    match digits {
+        Some(d) if d.len() % 2 == 0 => d.chunks(2).map(|p| p[0] * 16 + p[1]).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The host name of a kind key of the plans.
+fn kind_name(kind: &str) -> &'static str {
+    match kind {
+        "invitation" => "Invitation",
+        "release" => "Release",
+        "device-key" => "DeviceKey",
+        _ => "GuardCall",
+    }
+}
+
+fn pair((name, value): &(&str, String)) -> (String, String) {
+    ((*name).to_owned(), value.clone())
+}
+
+/// The active record of `kind` whose fields hold the `select` values (references compared through the actor map).
+fn locate<'a>(
+    records: &'a [(&'static str, RecordRow)],
+    kind: &str,
+    select: &[(&str, String)],
+    actors: &dyn Actors,
+) -> Option<&'a RecordRow> {
+    records
+        .iter()
+        .filter(|(k, row)| *k == kind && field(row, "ended-at").is_none())
+        .map(|(_, row)| row)
+        .find(|row| {
+            select.iter().all(|(name, want)| {
+                let have = field(row, name).unwrap_or_default();
+                have == want || actors.person_of(have).as_deref() == Some(want.as_str())
+            })
+        })
+}
+
+/// The units of host writes of `plan`, plus the log row of the word.
+///
+/// # Errors
+/// [`GlueFault::ActorUnknown`] when a person has no actor record; [`GlueFault::Changed`] when a record the plan names is not there any more.
+pub(crate) fn to_writes(
+    plan: &Plan,
+    records: &[(&'static str, RecordRow)],
+    actors: &dyn Actors,
+    person: &str,
+    now: i64,
+) -> Result<Vec<ModuleWrite>, GlueFault> {
+    let actor = |who: &str| actors.actor_of(who).ok_or(GlueFault::ActorUnknown);
+    let mut out = Vec::new();
+    for write in &plan.writes {
+        match write {
+            Write::UseChallenge(challenge) => out.push(ModuleWrite::Create {
+                kind: "Challenge".to_owned(),
+                fields: vec![("value".to_owned(), hex_of(challenge))],
+            }),
+            Write::Create { kind, fields } => {
+                let mut mapped = Vec::new();
+                for field in fields {
+                    let (name, value) = pair(field);
+                    let value = if name == "by" || name == "person" { actor(&value)? } else { value };
+                    mapped.push((name, value));
+                }
+                out.push(ModuleWrite::Create { kind: kind_name(kind).to_owned(), fields: mapped });
+            }
+            Write::End { kind, select, at } => {
+                let row = locate(records, kind_name(kind), select, actors).ok_or(GlueFault::Changed)?;
+                out.push(ModuleWrite::Update {
+                    kind: kind_name(kind).to_owned(),
+                    id: row.id,
+                    expect: row.revision,
+                    fields: vec![("ended-at".to_owned(), at.to_string())],
+                });
+            }
+            Write::SetStage { call_id, stage } => {
+                let want = [("call-id", call_id.clone())];
+                let row = locate(records, "GuardCall", &want, actors).ok_or(GlueFault::Changed)?;
+                out.push(ModuleWrite::Update {
+                    kind: "GuardCall".to_owned(),
+                    id: row.id,
+                    expect: row.revision,
+                    fields: vec![("stage".to_owned(), (*stage).to_owned())],
+                });
+            }
+            Write::SetMode(mode, by) => {
+                let word = if *mode == Mode::Open { "open" } else { "stopped" };
+                let stopped_by = if *mode == Mode::Open { String::new() } else { by.clone() };
+                let fields = vec![
+                    ("mode".to_owned(), word.to_owned()),
+                    ("stopped-by".to_owned(), stopped_by),
+                ];
+                match records.iter().find(|(k, _)| *k == "GuardMode") {
+                    Some((_, row)) => out.push(ModuleWrite::Update {
+                        kind: "GuardMode".to_owned(),
+                        id: row.id,
+                        expect: row.revision,
+                        fields,
+                    }),
+                    None => {
+                        let mut all = fields;
+                        all.push(("marker".to_owned(), "guard".to_owned()));
+                        out.push(ModuleWrite::Create { kind: "GuardMode".to_owned(), fields: all });
+                    }
+                }
+            }
+        }
+    }
+    out.push(ModuleWrite::Create {
+        kind: "GuardLog".to_owned(),
+        fields: vec![
+            ("event".to_owned(), plan.event.to_owned()),
+            ("actor".to_owned(), person.to_owned()),
+            ("at".to_owned(), now.to_string()),
+        ],
+    });
+    Ok(out)
+}
