@@ -54,7 +54,7 @@ sets = [{ "set" = "records", "version" = 1 }]
 field = [
   { name = "participant", basic = "text", required = true, label = "guard.participant" },
   { name = "program", basic = "text", required = true, label = "guard.program" },
-  { name = "risk", basic = "choice", choices = ["changes", "acts-for-person", "destroys"], required = true, label = "guard.risk" },
+  { name = "risk", basic = "choice", choices = ["reads-only", "changes"], required = true, label = "guard.risk" },
   { name = "by", basic = "reference", target = "Actor", required = true, label = "guard.by" },
   { name = "at", basic = "dateTime", required = true, label = "guard.at" },
 ]
