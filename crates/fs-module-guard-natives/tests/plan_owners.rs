@@ -71,10 +71,7 @@ fn only_the_person_who_stopped_the_guard_reopens_it() {
         mode(&stopped, B, Mode::Open).unwrap_err(),
         WordFault::NotYours
     );
-    assert_eq!(
-        mode(&stopped, A, Mode::Open).unwrap().event,
-        "reopened-without-stopper"
-    );
+    assert_eq!(mode(&stopped, A, Mode::Open).unwrap().event, "reopened");
     // Stopped without a person's record (fail closed): any person with an active device may reopen.
     let failed = Snapshot {
         mode: Mode::Stopped,
