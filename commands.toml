@@ -1,4 +1,4 @@
-# Source of the Guard module's sheet (the state of the AI guard on the object host): seven kinds.
+# Source of the Guard module's sheet (the state of the AI guard on the object host): eight kinds.
 # Every kind has ONLY the read word set `records.read`: no generic create or update, no `records.trash`, no `records.versions`, so no delete, no restore and no undo
 # word exists for the guard's state. Ending a record (uninvite, revoke, remove-device) is an UPDATE of `endedAt`, set once by the module's word and never cleared; a record with `endedAt` counts as absent for every decision. The append-only kinds (`guard-log`, and with H3 `call`, `consent`) will also refuse `update` through the host's `absent` policy (the key is added when the host offers it). The words that change this state are human-only words with a
 # device proof checked by the native before the write (heads H3, H4); H1 is the shape and the rows that name what is still missing.
@@ -104,10 +104,22 @@ sets = [{ "set" = "records.read", "version" = 1 }]
 field = [
   { name = "mode", basic = "choice", choices = ["open", "stopped"], required = true, label = "guard.mode-word" },
   { name = "persisted", basic = "flag", label = "guard.persisted" },
+  { name = "stoppedBy", basic = "text", label = "guard.stopped-by" },
   { name = "marker", basic = "text", required = true, label = "guard.marker" },
 ]
 
 # The log: create only (no update), no secrets, refused attempts are not logged. The forgetting periods still purge it.
+# The one-time challenges that signed calls used: the host refuses a second row with the same value of the same person, so a replay never commits.
+[[kinds]]
+kind = "challenge"
+object = "Challenge"
+names = "value"
+label = "guard.challenge"
+sets = [{ "set" = "records.read", "version" = 1 }]
+field = [
+  { name = "value", basic = "text", required = true, unique = true, label = "guard.challenge-value" },
+]
+
 [[kinds]]
 kind = "guard-log"
 object = "GuardLog"

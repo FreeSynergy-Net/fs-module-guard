@@ -50,7 +50,11 @@ fn arg<'a>(word: &Word<'a>, name: &str) -> Result<&'a str, GlueFault> {
 }
 
 fn seat3<'a>(word: &Word<'a>) -> Result<(&'a str, &'a str, &'a str), GlueFault> {
-    Ok((arg(word, "participant")?, arg(word, "program")?, arg(word, "risk")?))
+    Ok((
+        arg(word, "participant")?,
+        arg(word, "program")?,
+        arg(word, "risk")?,
+    ))
 }
 
 fn plan_of(

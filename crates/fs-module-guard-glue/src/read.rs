@@ -4,9 +4,7 @@
 
 use fs_core_door_client::Verified;
 use fs_core_object_host::{ModuleKey, ObjectHost, RecordRow};
-use fs_module_guard_natives::{
-    Device, GuardCall, Invitation, Mode, Release, Snapshot, read_mode,
-};
+use fs_module_guard_natives::{Device, GuardCall, Invitation, Mode, Release, Snapshot, read_mode};
 
 use crate::{Actors, GlueFault};
 

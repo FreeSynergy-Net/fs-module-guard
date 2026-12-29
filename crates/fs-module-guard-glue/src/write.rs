@@ -15,7 +15,10 @@ pub(crate) fn hex_of(bytes: &[u8]) -> String {
 
 /// The bytes of a hex text; a value that is not hex gives nothing (so it matches no challenge).
 pub(crate) fn unhex(text: &str) -> Vec<u8> {
-    let digits: Option<Vec<u8>> = text.bytes().map(|c| (c as char).to_digit(16).and_then(|d| u8::try_from(d).ok())).collect();
+    let digits: Option<Vec<u8>> = text
+        .bytes()
+        .map(|c| (c as char).to_digit(16).and_then(|d| u8::try_from(d).ok()))
+        .collect();
     match digits {
         Some(d) if d.len() % 2 == 0 => d.chunks(2).map(|p| p[0] * 16 + p[1]).collect(),
         _ => Vec::new(),
@@ -78,13 +81,21 @@ pub(crate) fn to_writes(
                 let mut mapped = Vec::new();
                 for field in fields {
                     let (name, value) = pair(field);
-                    let value = if name == "by" || name == "person" { actor(&value)? } else { value };
+                    let value = if name == "by" || name == "person" {
+                        actor(&value)?
+                    } else {
+                        value
+                    };
                     mapped.push((name, value));
                 }
-                out.push(ModuleWrite::Create { kind: kind_name(kind).to_owned(), fields: mapped });
+                out.push(ModuleWrite::Create {
+                    kind: kind_name(kind).to_owned(),
+                    fields: mapped,
+                });
             }
             Write::End { kind, select, at } => {
-                let row = locate(records, kind_name(kind), select, actors).ok_or(GlueFault::Changed)?;
+                let row =
+                    locate(records, kind_name(kind), select, actors).ok_or(GlueFault::Changed)?;
                 out.push(ModuleWrite::Update {
                     kind: kind_name(kind).to_owned(),
                     id: row.id,
@@ -103,8 +114,16 @@ pub(crate) fn to_writes(
                 });
             }
             Write::SetMode(mode, by) => {
-                let word = if *mode == Mode::Open { "open" } else { "stopped" };
-                let stopped_by = if *mode == Mode::Open { String::new() } else { by.clone() };
+                let word = if *mode == Mode::Open {
+                    "open"
+                } else {
+                    "stopped"
+                };
+                let stopped_by = if *mode == Mode::Open {
+                    String::new()
+                } else {
+                    by.clone()
+                };
                 let fields = vec![
                     ("mode".to_owned(), word.to_owned()),
                     ("stopped-by".to_owned(), stopped_by),
@@ -119,7 +138,10 @@ pub(crate) fn to_writes(
                     None => {
                         let mut all = fields;
                         all.push(("marker".to_owned(), "guard".to_owned()));
-                        out.push(ModuleWrite::Create { kind: "GuardMode".to_owned(), fields: all });
+                        out.push(ModuleWrite::Create {
+                            kind: "GuardMode".to_owned(),
+                            fields: all,
+                        });
                     }
                 }
             }

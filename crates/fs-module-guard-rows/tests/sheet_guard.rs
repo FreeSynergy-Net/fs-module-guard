@@ -1,4 +1,4 @@
-//! Rows of the guard sheet on the object host: the seven kinds register, none has a trash or a versions set (nothing reaches them with an undo), and
+//! Rows of the guard sheet on the object host: the eight kinds register, none has a trash or a versions set (nothing reaches them with an undo), and
 //! the rows that H3 and H4 must turn green are named here as ignored rows with the reason (red by design until their head).
 
 #![cfg(unix)]
@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use fs_object_kit::Rig;
 
 const T0: i64 = 1_794_823_200_000;
-const KINDS: [&str; 7] = [
+const KINDS: [&str; 8] = [
     "device-key",
     "invitation",
     "release",
@@ -16,6 +16,7 @@ const KINDS: [&str; 7] = [
     "consent",
     "guard-mode",
     "guard-log",
+    "challenge",
 ];
 
 fn folder() -> PathBuf {
@@ -41,7 +42,7 @@ fn rig() -> (tokio::runtime::Runtime, Rig) {
 }
 
 #[test]
-fn guard_sheet_registers_with_its_seven_kinds() {
+fn guard_sheet_registers_with_its_eight_kinds() {
     let (_runtime, rig) = rig();
     let kinds: Vec<&str> = rig.sheet.kinds.iter().map(|k| k.key.as_str()).collect();
     for wanted in KINDS {
