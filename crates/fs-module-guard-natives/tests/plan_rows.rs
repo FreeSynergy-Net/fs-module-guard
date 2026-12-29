@@ -4,9 +4,9 @@
 //! arguments and one challenge.
 
 use fs_module_guard_natives::{
-    DOMAIN, Device, DeviceCheck, Invitation, MIN_CHALLENGE, Mode, Plan, Release, SignedCall,
-    Snapshot, WordFault, Write, call_message, enrol, invite, prove, release, remove_device, revoke,
-    revoke_program, set_mode, uninvite,
+    DOMAIN, Device, DeviceCheck, GuardCall, Invitation, MIN_CHALLENGE, Mode, Plan, Release,
+    SignedCall, Snapshot, WordFault, Write, call_message, decide, enrol, invite, prove, release,
+    remove_device, revoke, revoke_program, set_mode, uninvite,
 };
 
 const NOW: i64 = 1_794_823_200_000;
@@ -52,6 +52,7 @@ fn state() -> Snapshot {
         devices: vec![device(ALICE, KEY_A, None), device(BOB, KEY_B, None)],
         used_challenges: vec![],
         stopped_by: None,
+        calls: vec![],
     }
 }
 
@@ -465,4 +466,62 @@ fn a_signed_message_starts_with_the_domain_and_a_short_challenge_is_refused() {
     );
     assert_eq!(refused.unwrap_err(), WordFault::ChallengeShort);
     assert!(short.len() < MIN_CHALLENGE);
+}
+
+fn deciding(s: &Snapshot, who: Who, call_id: &str, decision: &str) -> Result<Plan, WordFault> {
+    let args = [("callId", call_id), ("decision", decision)];
+    let p = call(s, who, "guard.decide", &args, "guard.decide")?;
+    decide(s, &p, call_id, decision)
+}
+
+#[test]
+fn only_the_inviter_of_the_seat_decides_a_waiting_question_once() {
+    let mut s = state();
+    s.invitations.push(invited("seat-1", ALICE, None));
+    s.calls = vec![
+        GuardCall {
+            call_id: "c1".into(),
+            caller: "seat-1".into(),
+            stage: "question".into(),
+        },
+        GuardCall {
+            call_id: "c2".into(),
+            caller: "seat-1".into(),
+            stage: "approved".into(),
+        },
+    ];
+    let plan = deciding(&s, A, "c1", "approve").unwrap();
+    assert_eq!(plan.event, "call-approved");
+    assert!(plan.writes.contains(&Write::SetStage {
+        call_id: "c1".into(),
+        stage: "approved"
+    }));
+    assert_eq!(
+        deciding(&s, A, "c1", "refuse").unwrap().event,
+        "call-refused"
+    );
+    assert_eq!(
+        deciding(&s, A, "c1", "maybe").unwrap_err(),
+        WordFault::DecisionInvalid
+    );
+    // A call that left the question, and one that does not exist, wait for nobody.
+    assert_eq!(
+        deciding(&s, A, "c2", "approve").unwrap_err(),
+        WordFault::NoQuestion
+    );
+    assert_eq!(
+        deciding(&s, A, "c9", "approve").unwrap_err(),
+        WordFault::NoQuestion
+    );
+    // Bob did not invite the seat.
+    assert_eq!(
+        deciding(&s, B, "c1", "approve").unwrap_err(),
+        WordFault::NotYours
+    );
+    // The seat lost its invitation: nobody decides for it.
+    s.invitations[0].ended_at = Some(NOW - 1);
+    assert_eq!(
+        deciding(&s, A, "c1", "approve").unwrap_err(),
+        WordFault::NotInvited
+    );
 }

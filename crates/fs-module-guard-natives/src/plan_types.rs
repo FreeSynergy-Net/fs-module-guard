@@ -33,6 +33,17 @@ pub struct Release {
     pub ended_at: Option<i64>,
 }
 
+/// One AI call that waits for, or has had, a decision, as the plan reads it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuardCall {
+    /// The id of the call.
+    pub call_id: String,
+    /// The AI seat that made the call.
+    pub caller: String,
+    /// Where the call stands (`question`, `approved`, `refused`, ...).
+    pub stage: String,
+}
+
 /// One device key as the plan reads it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Device {
@@ -57,6 +68,8 @@ pub struct Snapshot {
     pub devices: Vec<Device>,
     /// The person who stopped the guard (the mode record's `by`), if the mode is stopped by a person's word.
     pub stopped_by: Option<String>,
+    /// The AI calls the guard holds.
+    pub calls: Vec<GuardCall>,
     /// The challenges that a plan used already (a signature over one is never taken twice).
     pub used_challenges: Vec<Vec<u8>>,
 }
@@ -79,6 +92,13 @@ pub enum Write {
         select: Vec<(&'static str, String)>,
         /// The value of `endedAt`.
         at: i64,
+    },
+    /// The stage of the call `call_id` (a question becomes approved or refused, once).
+    SetStage {
+        /// The id of the call.
+        call_id: String,
+        /// The new stage.
+        stage: &'static str,
     },
     /// The mode record: the new mode and the person who set it.
     SetMode(Mode, String),
@@ -111,6 +131,10 @@ pub enum WordFault {
     AlreadyInvited,
     /// The seat holds no invitation.
     NotInvited,
+    /// No call of this id waits for a decision.
+    NoQuestion,
+    /// The decision is neither `approve` nor `refuse`.
+    DecisionInvalid,
     /// The record belongs to another person's decision: only the person who invited a seat or released a risk decides about it.
     NotYours,
     /// A risk class a person may not release.
@@ -144,6 +168,8 @@ impl WordFault {
             Self::WrongCall => "guard-proof-other-call",
             Self::AlreadyInvited => "guard-already-invited",
             Self::NotInvited => "guard-not-invited",
+            Self::NoQuestion => "guard-no-question",
+            Self::DecisionInvalid => "guard-decision-invalid",
             Self::NotYours => "guard-not-yours",
             Self::RiskInvalid => "guard-risk-invalid",
             Self::Stopped => "guard-stopped",

@@ -10,13 +10,16 @@ mod ending;
 mod mode;
 mod plan;
 mod plan_bound;
+mod plan_decide;
 mod plan_types;
 mod proof;
 
 pub use ending::{EndFault, Standing, end, standing};
 pub use mode::{Mode, read_mode};
 pub use plan_bound::{
-    enrol, invite, release, remove_device, revoke, revoke_program, set_mode, uninvite,
+    decide, enrol, invite, release, remove_device, revoke, revoke_program, set_mode, uninvite,
 };
-pub use plan_types::{Device, Invitation, Plan, RISKS, Release, Snapshot, WordFault, Write};
+pub use plan_types::{
+    Device, GuardCall, Invitation, Plan, RISKS, Release, Snapshot, WordFault, Write,
+};
 pub use proof::{DOMAIN, DeviceCheck, MIN_CHALLENGE, Proven, SignedCall, call_message, prove};

@@ -126,3 +126,20 @@ pub fn remove_device(s: &Snapshot, proof: &Proven, key: &str, now: i64) -> Resul
     proof.require("guard.remove-device", &[("publicKey", key)])?;
     plan::remove_device(s, proof, key, now).map(|p| bound(proof, p))
 }
+
+/// `decide`, see `plan_decide.rs`.
+///
+/// # Errors
+/// The refusals of the plan and [`WordFault::WrongCall`].
+pub fn decide(
+    s: &Snapshot,
+    proof: &Proven,
+    call_id: &str,
+    decision: &str,
+) -> Result<Plan, WordFault> {
+    proof.require(
+        "guard.decide",
+        &[("callId", call_id), ("decision", decision)],
+    )?;
+    crate::plan_decide::decide(s, proof, call_id, decision).map(|p| bound(proof, p))
+}
