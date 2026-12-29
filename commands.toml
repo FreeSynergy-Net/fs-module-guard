@@ -21,6 +21,7 @@ object = "DeviceKey"
 names = "person"
 label = "guard.device-key"
 sets = [{ "set" = "records.read", "version" = 1 }]
+word_written = ["ended-at"]
 field = [
   { name = "person", basic = "reference", target = "Actor", required = true, label = "guard.person" },
   { name = "keyType", basic = "choice", choices = ["ed25519"], required = true, label = "guard.key-type" },
@@ -35,6 +36,7 @@ object = "Invitation"
 names = "participant"
 label = "guard.invitation"
 sets = [{ "set" = "records.read", "version" = 1 }]
+word_written = ["ended-at"]
 field = [
   { name = "participant", basic = "text", required = true, label = "guard.participant" },
   { name = "by", basic = "reference", target = "Actor", required = true, label = "guard.by" },
@@ -52,6 +54,7 @@ object = "Release"
 names = "participant"
 label = "guard.release"
 sets = [{ "set" = "records.read", "version" = 1 }]
+word_written = ["ended-at"]
 field = [
   { name = "participant", basic = "text", required = true, label = "guard.participant" },
   { name = "program", basic = "text", required = true, label = "guard.program" },
@@ -68,6 +71,7 @@ object = "GuardCall"
 names = "callId"
 label = "guard.call"
 sets = [{ "set" = "records.read", "version" = 1 }]
+word_written = ["stage"]
 field = [
   { name = "callId", basic = "text", required = true, read_only = true, label = "guard.call-id" },
   { name = "caller", basic = "text", required = true, read_only = true, label = "guard.caller" },
@@ -116,6 +120,7 @@ object = "Challenge"
 names = "value"
 label = "guard.challenge"
 sets = [{ "set" = "records.read", "version" = 1 }]
+word_written = ["used-at"]
 field = [
   { name = "value", basic = "text", required = true, unique = true, label = "guard.challenge-value" },
   { name = "expiresAt", basic = "dateTime", required = true, label = "guard.expires-at" },

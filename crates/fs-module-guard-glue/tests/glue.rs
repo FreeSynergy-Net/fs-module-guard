@@ -176,7 +176,8 @@ async fn an_invite_over_an_issued_challenge_writes_the_invitation_and_the_log_co
         run(&rig, &map, &human, &seat, &w, T0 + 10).await,
         Ok("invited")
     );
-    for (kind, n) in [("Invitation", 1), ("Challenge", 1), ("GuardLog", 1)] {
+    // The log holds the issue of the challenge and the invite.
+    for (kind, n) in [("Invitation", 1), ("Challenge", 1), ("GuardLog", 2)] {
         assert_eq!(count(&rig, kind, &seat).await, n, "{kind}");
     }
     // The same signed call again: its challenge is consumed.
@@ -246,9 +247,9 @@ async fn a_call_that_is_no_persons_hand_a_seat_of_another_person_and_a_bad_signa
         run(&rig, &map, &human, &seat, &bad, T0 + 10).await,
         Err("guard-proof-missing".to_owned())
     );
-    for kind in ["Invitation", "GuardLog"] {
-        assert_eq!(count(&rig, kind, &seat).await, 0, "{kind}");
-    }
+    // Only the issue of the challenge is on the log: the refused words wrote nothing.
+    assert_eq!(count(&rig, "Invitation", &seat).await, 0);
+    assert_eq!(count(&rig, "GuardLog", &seat).await, 1);
 }
 
 #[test]
